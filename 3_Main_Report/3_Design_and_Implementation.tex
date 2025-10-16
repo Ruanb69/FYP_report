@@ -1,0 +1,214 @@
+
+\subsection{Design summary} % REQUIRED HEADING
+
+
+
+    \begin{table}[h]
+    \centering
+    \fontsize{10}{12}\selectfont
+    \begin{tabularx}{\linewidth}{|X|X|X|}
+        \hline 
+        \textbf{Deliverable or task} & \textbf{Implementation} & \textbf{Completion of deliverable or task, and section in the report} \\
+        \hline 
+        Design and Construction of Gimbal & The design of the gimbal was completed in Onshape, and the construction was completed  with off-the shelf components. & \begin{tabular}[t]{@{}l@{}} Completed \\ Section \ref{sec} \\ Section \ref{sec} \end{tabular} \\
+        \hline 
+        Implementation of FOC motor control & FOC Control for the BLDC motor was completed from first principles on STM32 microcontrollers. & \begin{tabular}[t]{@{}l@{}} Incompleted \\ Section \ref{sec} \\ \end{tabular} \\
+        \hline 
+        Design and implementation of inner-loop controller & 	The inner-loop controller (disturbance rejection) was completed by the student.& \begin{tabular}[t]{@{}l@{}} Completed \\ Section \ref{sec} \\ Section \ref{sec} \end{tabular}\\
+        \hline
+        Design and implementation of Outer-loop Controller &	The outer-loop controller was designed and implemented by the student on a Single Board Computer (SBC). & \begin{tabular}[t]{@{}l@{}} Incompleted \\ Section \ref{sec} \\ Section \ref{sec} \end{tabular}\\
+        \hline        
+       Implementation of visual object tracker&  A high speed visual opject tracker was implemted ny the student on a SBC. & \begin{tabular}[t]{@{}l@{}} Incompleted \\ Section \ref{sec} \\ Section \ref{sec} \end{tabular}\\
+        \hline
+    \end{tabularx}
+    \caption{Design Summary}
+    \label{tab: DesignSummary}
+    \end{table} 
+    
+    
+\subsection{System block diagram} % REQUIRED HEADING
+
+     In Figure \ref{fig: flowdiagram} there is a flow diagram. \\
+
+    \begin{figure}[htb]
+        \centering
+        \includegraphics[width = \textwidth]{Figures/Control_Block_Diagram.pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{System Block Diagram of smart camera gimbal system.}
+        \label{fig: System_Block_Diagram} 
+    \end{figure}
+    
+
+
+\subsection{Hardware Implementation}
+\label{sec:Hardware Implementation}
+\begin{figure}[htb]
+        \centering
+        \includegraphics[width = \textwidth]{Figures/Hardware_Flow_Diagram.pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{System hardware diagram indicating connectivity and interactions between hardware components. The connections to the power supply is not indicated to avoid overcluttering the figure.}
+        \label{fig: Hardware_Flow_Diagram} 
+    \end{figure}
+The design and implementation of the gimbal system required no first-principles design of hardware. All the hardware that was used in the deign/construction of the gimbal was taken off the shelf. It includes the following components:
+\begin{itemize}
+    \item Three BLDC gimbal motors and corresponding encoders.
+    \item Three BLDC motor driver and current sensing modules.
+    \item Three small microcontrollers to act as motor controllers.
+    \item A relatively high-gpio microcontroller to act as the inner-loop controller.
+    \item A compact, relatively high-powered SBC to run the VOT algorithm and outer-loop controller.
+    \item A camera module that is able to interface with the chosen SBC.
+    \item Power supply circuitry consisting of a battery and a buck converter.
+    \item Lastly a relativly small 6-axis IMU.
+ 
+\end{itemize}
+
+Figure \ref{fig: Hardware_Flow_Diagram} shows the interaction and communication between the hardware components.  
+
+\subsubsection{Motors}
+\label{subsec: Motors}
+
+Gimbal typically requires extremely smooth and accurate motor actuation to be able to effectively do disturbance rejection without causing jerking in the camera frame. Choosing motors that have the above-mentioned properties is important and additionally it would be beneficial for the motor to be lightweight to make balancing the gimbal easier, as well as reducing the moment of Inertia.This results in less actuation force required to control the gimbal.
+
+\begin{table}[h]  \centering  \begin{tabular}{|c||c|c|c|c|}    \hline    Motor Type & Efficiency& Size (mm) & Torque (kg/cm) & Weight (g) \\ 
+\hline   BLDC Motor and encoder (MKS YT2804) & High &33x18 & unkown (High) & 40 \\ 
+\hline    Stepper  Motor ( NEMA14) & Moderate & 35x28 & 25.97& 140 \\ 
+\hline    DC Motor and encoder ( GB37Y3530-12V-83R) & Moderate &37x70& 45 & 205 \\ \hline  \end{tabular}  \caption{Performance Differences Between Motor Types that were considered.}  \label{tab:motor_performance}\end{table}
+
+Only BLDC and stepper motors are able to be controlled precisely at low speeds without requiring gearing. They are able to achieve it through micro-stepping (stepper motors) and FOC (BLDC). Table \ref{tab:motor_performance} shows that the BLDC motor has the best performance compared to other types of motors at the same price point. The increased performance of the BLDC motor is why it was used to construct the gimbal. Specifically, the MKS YT2804 motor was chosen. It comes paired with an AS5600 magnetic rotary position sensor.
+
+A BLDC motor is a type of electric motor that uses an electronic controller instead of the mechanical brushes and commutator found in traditional brushed motors to manage the flow of current.  
+\\
+The operation of a BLDC motor is based on the interaction between a stationary set of electromagnets and a rotating set of permanent magnets, which is a process called electric commutation. It works like the following:
+
+\begin{enumerate}
+    \item Sensing the Position: The rotor position sensor detects the current angle of the permanent magnets on the rotor.
+    \item Activating Stator Windings: The electronic controller receives the rotor's position data. Based on this, it determines which of the stator windings to energize (turn ON) and in which polarity (North or South). This creates a temporary electromagnet.
+    \item Generating Torque: The permanent magnets on the rotor are either attracted to an opposite pole (N-S) or repelled by a like pole (N-N or S-S) of the energized stator winding. This force generates torque and causes the rotor to turn.
+    \item Continuous Rotation: Just before the rotor magnets fully align with the energized winding, the controller switches the current to the next set of stator windings in a precisely timed sequence. This constantly shifts the magnetic field, effectively "pulling" or "chasing" the rotor in continuous motion.
+    
+\end{enumerate}
+
+
+\subsubsection{Field Oriented Control (FOC)}
+ As mentioned in section \ref{subsec: Motors} the gimbal requires precise control over the torque and velocity of the motors. FOC was chosen as it is the most precise and efficient method to control a BLDC motor. It was implemented from first principles and the implementation and explanation follow below:
+
+\begin{figure}[htb]
+        \centering
+        \includegraphics[width = \textwidth]{Figures/FOC_Diagram.pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{Control diagram showing how FOC works applied on a 3-phase BLDC motor and driver. \textcolor{red}{add reff} }
+        \label{fig: FOC_Diagram} 
+    \end{figure}
+
+   
+
+Field-Oriented Control (FOC) is a method for controlling AC motors such as PMSMs and BLDCs by aligning the stator current vector with the rotor magnetic field. This allows the torque and flux components of the current to be controlled independently, similar to a DC motor.
+
+
+
+The stator produces a rotating magnetic field using three sinusoidal currents, two of these currents $i_{a}$ and $i_{b}$ are measured using in-line current sensors, which is used by the Clarke transform. 
+
+
+The Clarke transformation converts the three-phase system into a two-axis stationary reference frame $(\alpha, \beta)$:
+\begin{align}
+i_\alpha &= i_a, \\
+i_\beta &= \frac{1}{\sqrt{3}} (i_a + 2i_b).
+\end{align}
+This transformation represents the three-phase currents as a single current vector rotating in a stationary plane.
+
+
+
+The Park transformation rotates the stationary $\alpha\beta$ frame into a reference frame $(d, q)$ that rotates synchronously with the rotor flux:
+\begin{align}
+i_d &= i_\alpha \cos\theta_e + i_\beta \sin\theta_e, \\
+i_q &= -i_\alpha \sin\theta_e + i_\beta \cos\theta_e,
+\end{align}
+where $\theta$ is the electrical rotor angle.
+
+In this frame:
+- $i_d$ is the component of current that produces magnetic flux,
+- $i_q$ is the component of current that produces torque.
+
+
+To achieve maximum torque per ampere, the controller sets $i_d = 0$, ensuring that all current contributes to torque production.
+
+
+
+Two PI controllers regulate the $d$-axis and $q$-axis currents by generating reference voltages:
+\begin{align}
+v_d &= K_{pd}(i_{dref} - i_d) + K_{id} \int (i_{dref} - i_d) \, dt, \\
+v_q &= K_{pq}(i_{qref} - i_q) + K_{iq} \int (i_{qref} - i_q) \, dt.
+\end{align}
+Typically, $i_{dref} = 0$ and $i_{qref}$ is set according to the desired torque.
+
+
+
+The voltage commands are transformed back to the stationary $\alpha\beta$ frame:
+\begin{align}
+v_\alpha &= v_d \cos\theta_e - v_q \sin\theta_e, \\
+v_\beta  &= v_d \sin\theta_e + v_q \cos\theta_e.
+\end{align}
+
+
+
+Finally, the two-phase voltages are converted back to three-phase voltages for the inverter:
+\begin{align}
+v_a &= v_\alpha, \\
+v_b &= -\frac{1}{2} v_\alpha + \frac{\sqrt{3}}{2} v_\beta, \\
+v_c &= -\frac{1}{2} v_\alpha - \frac{\sqrt{3}}{2} v_\beta.
+\end{align}
+
+
+
+The voltage references $v_a$, $v_b$, and $v_c$ are used to generate PWM signals by comparing each with a high-frequency triangular carrier:
+\begin{equation}
+\text{PWM}_x =
+\begin{cases}
+1, & v_x > v_{\text{carrier}}(t), \\
+0, & v_x \le v_{\text{carrier}}(t),
+\end{cases}
+\quad x \in \{a, b, c\}.
+\end{equation}
+This produces three sinusoidal PWM waveforms that drive the motor. This allows the motor to generate smooth torque with precise control of speed and position.
+
+
+\subsubsection{Motor Controller implementation}
+
+
+ 
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+    
+
+\subsection{Student Heading}
+
+
+
+    \subsubsection{Student subheading}
+    
+
+    
+    \subsubsection{Student subheading}
+
+
+        
+    \subsubsection{Student subheading}
+
+
+    
