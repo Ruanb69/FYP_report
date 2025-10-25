@@ -40,7 +40,7 @@
     
 
 
-\subsection{Hardware Implementation}
+\subsection{Motor Implementation and Control}
 \label{sec:Hardware Implementation}
 \begin{figure}[htb]
         \centering
@@ -90,13 +90,14 @@ The operation of a BLDC motor is based on the interaction between a stationary s
 
 
 \subsubsection{Field Oriented Control (FOC)}
+\label{subsec:Field Oriented Control}
  As mentioned in section \ref{subsec: Motors} the gimbal requires precise control over the torque and velocity of the motors. FOC was chosen as it is the most precise and efficient method to control a BLDC motor. It was implemented from first principles and the implementation and explanation follow below:
 
 \begin{figure}[htb]
         \centering
         \includegraphics[width = \textwidth]{Figures/FOC_Diagram.pdf} % Change relative page width size next to width
         \captionsetup{singlelinecheck = false, justification=justified}
-        \caption{Control diagram showing how FOC works applied on a 3-phase BLDC motor and driver. \textcolor{red}{add reff} }
+        \caption{Control diagram showing how FOC works applied on a 3-phase BLDC motor and driver \cite{none}. }
         \label{fig: FOC_Diagram} 
     \end{figure}
 
@@ -173,6 +174,239 @@ This produces three sinusoidal PWM waveforms that drive the motor. This allows t
 
 
 \subsubsection{Motor Controller implementation}
+\label{subsec: Motor_Controller_imp}
+
+As previously stated in section \ref{subsec:Field Oriented Control} FOC provides the best possiblele efficiency and precise control for BLDC motors thus it was chosen to do the actuation of the Gimbal mechanism.
+
+It was also chosen to do FOC from first principles to provide better control of aspects such as communication and control speed. Making use of peripherals like the direct memory access units (DMA) enabled reliable communication between the motor controllers and the main controller without slowing down the FOC control loop.
+
+
+
+\begin{figure}[htb]
+        \centering
+        \includegraphics[width = \textwidth]{Figures/Motor_controller_diagram.pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{FOC Software implementation flow diagram without Interupt Service Routine (ISR).}
+        \label{fig: Motor_controller} 
+    \end{figure}
+
+
+
+The inner control loop (disturbance rejection) required velocity-controlled BLDC motors. A cascaded control architecture was implemented, where each motor controller consisted of an inner current control loop (implemented using FOC) and an outer velocity control loop (Note: This is not the same inner and outer loop described previously and in later sections). The current and velocity loops were realized using PI and PID controllers, respectively, to ensure both fast torque response and accurate speed regulation. The motor control implementation is represented in figure \ref{fig: Motor_controller}, which shows how it is implemented in a state machine manner. The main loop flag is toggled by a timer at a rate of $5 KHz$ this is to ensure the sample time is consistent. 
+
+The AS5600 magnetic encoders used for rotor position measurement introduced measurable noise into the position signal. Similarly, noise was present in the in-line current sensing data. To mitigate this, a $16\times$ oversampling scheme was implemented for current measurements, followed by a heuristically tuned exponential filter to attenuate any remaining high-frequency noise components. To ensure accurate current sampling, measurements were synchronized with the center point of each PWM period, dynamically triggered by the PWM timer operating at a frequency of $20~\text{kHz}$.
+
+Accurate velocity estimation was essential for achieving stable and precise velocity control. However, due to quantization and measurement noise in the position sensor, the velocity estimate derived from discrete differentiation exhibited significant noise. To address this issue, a two-state Kalman Filter (KF) was implemented to simultaneously denoise the position signal and estimate the motor velocity.
+
+The continuous-time state-space model used in the Kalman Filter is expressed as:
+
+\begin{equation}
+\begin{aligned}
+\dot{x}(t) &=
+\begin{bmatrix}
+0 & 1 \\
+0 & 0
+\end{bmatrix}
+x(t)
++
+\begin{bmatrix}
+0 \\
+1
+\end{bmatrix}
+w(t), \\[6pt]
+y(t) &=
+\begin{bmatrix}
+1 & 0
+\end{bmatrix}
+x(t) + v(t)
+\end{aligned}
+\label{eq:kalman_ct_model}
+\end{equation}
+
+where $x(t) = \begin{bmatrix} \theta(t) & \omega(t) \end{bmatrix}^\top$ represents the state vector containing the rotor position $\theta$ and velocity $\omega$; $w(t)$ denotes the process noise modeling unmodeled dynamics and external disturbances; and $v(t)$ represents the measurement noise associated with the encoder.
+
+The discrete-time form of the model, with sampling period $\Delta t$, is given by:
+
+\begin{equation}
+\begin{aligned}
+x_{k+1} &=
+\begin{bmatrix}
+1 & \Delta t \\
+0 & 1
+\end{bmatrix}
+x_k +
+\begin{bmatrix}
+\frac{1}{2}\Delta t^2 \\
+\Delta t
+\end{bmatrix}
+w_k, \\[6pt]
+y_k &=
+\begin{bmatrix}
+1 & 0
+\end{bmatrix}
+x_k + v_k
+\end{aligned}
+\label{eq:kalman_dt_model}
+\end{equation}
+
+This model enabled the Kalman Filter to provide smooth and accurate estimates of both position and velocity, even in the presence of encoder noise. The estimated velocity $\hat{\omega}$ was subsequently used as feedback for the outer velocity control loop, resulting in improved dynamic response and steady-state accuracy.
+
+The choice of a two-state Kalman Filter, consisting of position and velocity as the estimated states, was made instead of the conventional three-state model that includes acceleration. In the implemented control architecture, the motor torque, and therefore acceleration, is already indirectly controlled by the inner FOC current control loop. 
+
+Additionally, incorporating acceleration as a third state would increase the computational burden and tuning complexity without offering a significant improvement in estimation accuracy. Since the encoder provides position measurements at a sufficiently high sampling rate, the velocity can be accurately inferred through the dynamic model of the two-state filter. 
+
+
+% The inner loop control loop required velocity-controlled motors. A cascaded control design was implemented where each motor controller consist of a current controller (FOC) and a velocity controller cascaded on top of it. PI and PID controllers respectively.
+
+% The attached AS5600 magnetic encoders of the BLDC motors had some noise when measuring the position of the motor. Noise was also present in the in-line current sensing. To reduce the noise in the current sensing data 16\times oversampling was implemented. Additionally, a heuristic-tuned exponential filter was then applied to remove any remaining noise. The sampling of the current sensing had to occur at the center point of the generated PWM signals to accurately measure the current of the motor. This was dynamically triggered by the the timer of the PWM signal, which ran at $20Khz$.
+
+% An accurate velocity estimate of the motors was required to enable precise velocity control. The position sensing also had less than favorable amounts of noise. To solve both these problems, a 2-state Kalman Filter was implemented to reduce the noise of the position sensing and to accurately estimate the velocity of the motor. Equation \ref{} shows the state-space model of the kalman filter.
+\begin{algorithm}[H]
+\caption{Interrupt Service Routine (ISR) Overview}
+\begin{algorithmic}
+\Procedure{TIM3\_IRQHandler}{}
+  \If{TIM3 update flag set}    \State Clear update flag
+    \State Set \texttt{mainloop\_flag} = 1
+  \EndIf
+\EndProcedure
+\Procedure{TIM4\_IRQHandler}{}
+  \If{TIM4 update flag set}
+    \State Clear update flag
+    \State Set \texttt{comms\_flag} = 1
+  \EndIf
+\EndProcedure
+\Procedure{HAL\_ADC\_ConvCpltCallback}{hadc}
+  \If{hadc == ADC1} \State \texttt{adc1\_flag} = 1 \EndIf
+  \If{hadc == ADC2} \State \texttt{adc2\_flag} = 1 \EndIf
+  \If{adc1\_flag \textbf{and} adc2\_flag \textbf{and not} buffer\_flag}
+     \State \texttt{current\_sample\_ready} = 1
+     \State Copy new ADC buffers
+  \EndIf
+\EndProcedure
+\Procedure{HAL\_UART\_RxCpltCallback}{huart}
+  \If{huart == USART1}
+     \State Parse incoming UART frame
+     \State Send feedback via UART DMA
+     \State Restart DMA reception
+  \EndIf
+\EndProcedure
+\Procedure{HAL\_I2C\_MemRxCpltCallback}{hi2c}
+  \If{hi2c == I2C3}
+     \State Set \texttt{read\_flag} = 1
+     \State Set \texttt{i2c\_busy} = 0
+     \State Store AS5600 encoder reading
+  \EndIf
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+
+\begin{algorithm}[H]
+\caption{Inverse Park Transform and PWM Generation}
+\begin{algorithmic}
+\Function{PWM Generation}{V\_d, V\_q, $\theta$}
+  \State Compute inverse Park transform:
+  \Statex \hspace{1em} $V_\alpha = V_d \cos(\theta) - V_q \sin(\theta)$
+  \Statex \hspace{1em} $V_\beta  = V_d \sin(\theta) + V_q \cos(\theta)$
+  \State Limit magnitude:
+  \Statex \hspace{1em} $|V| = \sqrt{V_\alpha^2 + V_\beta^2}$
+  \If{$|V| > V_{max}$}
+     \State Scale down: $V_\alpha \gets V_\alpha \cdot \frac{V_{max}}{|V|}$
+     \Statex \hspace{4.5em} $V_\beta  \gets V_\beta  \cdot \frac{V_{max}}{|V|}$
+  \EndIf
+  \State Compute 3-phase voltages:
+  \Statex \hspace{1em} $V_a = V_\alpha$
+  \Statex \hspace{1em} $V_b = -\frac{1}{2}V_\alpha + \frac{\sqrt{3}}{2}V_\beta$
+  \Statex \hspace{1em} $V_c = -\frac{1}{2}V_\alpha - \frac{\sqrt{3}}{2}V_\beta$
+  \State Normalize to PWM duty cycle:
+  \Statex \hspace{1em} $d_i = \frac{V_i/V_{DC} + 0.5}{1.0}$ for $i \in \{a,b,c\}$
+  \State Apply duty cycles to timer channels:
+  \Statex \hspace{1em} \texttt{TIM2->CCR1 = d\_a * period}
+  \Statex \hspace{1em} \texttt{TIM2->CCR2 = d\_b * period}
+  \Statex \hspace{1em} \texttt{TIM2->CCR3 = d\_c * period}
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+
+\begin{algorithm}[H]
+\caption{Torque Controller (FOC)}
+\begin{algorithmic}
+\Procedure{TorqueController}{I\_a, I\_b, $\theta$, I\_d\_ref, I\_q\_ref}
+  \State Clarke Transform:
+  \Statex \hspace{1em} $I_\alpha = I_a$
+  \Statex \hspace{1em} $I_\beta = \frac{1}{\sqrt{3}} (I_a + 2 I_b)$
+  \State Park Transform:
+  \Statex \hspace{1em} $I_d = I_\alpha \cos(\theta) + I_\beta \sin(\theta)$
+  \Statex \hspace{1em} $I_q = -I_\alpha \sin(\theta) + I_\beta \cos(\theta)$
+  \State Compute current errors:
+  \Statex \hspace{1em} $e_d = I\_d\_ref - I_d$
+  \Statex \hspace{1em} $e_q = I\_q\_ref - I_q$
+  \State Apply PI control:
+  \Statex \hspace{1em} $V_d = K_{pd} e_d + K_{id} \int e_d$
+  \Statex \hspace{1em} $V_q = K_{pq} e_q + K_{iq} \int e_q$
+  \State Limit $V_d$, $V_q$ to $V_{max}$
+  \State Call \texttt{VoltageController($V_d$, $V_q$, $\theta$)}
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+
+\begin{algorithm}[H]
+\caption{Velocity Control Loop (Outer FOC Loop)}
+\begin{algorithmic}
+\Procedure{VelocityController}{}
+  \State Measure estimated velocity: $\omega_{est} = kf.x[1]$
+  \State Compute control period: $\Delta t = dt$
+  \State Get velocity command: $\omega_{ref} = velocity\_setpoint$
+
+  \If{limit\_flag = 1}
+     \State $\omega_{ref} \gets 0$ \Comment{Stop motion at mechanical limit}
+  \EndIf
+
+  \State Apply ramp limit to prevent step jumps:
+  \Statex \hspace{1em} $\Delta_{max} = 10 \cdot \Delta t$
+  \Statex \hspace{1em} $\delta = \omega_{ref} - \omega_{ref\_limited}$
+  \If{$\delta > \Delta_{max}$} $\delta \gets \Delta_{max}$ \EndIf
+  \If{$\delta < -\Delta_{max}$} $\delta \gets -\Delta_{max}$ \EndIf
+  \State $\omega_{ref\_limited} \gets \omega_{ref\_limited} + \delta$
+
+  \State Compute velocity error:
+  \Statex \hspace{1em} $e_\omega = \omega_{ref\_limited} - \omega_{est}$
+
+  \State Update integral term (trapezoidal rule):
+  \Statex \hspace{1em} $v_{int} \gets v_{int} + (e_\omega + e_{\omega,prev}) \cdot \frac{\Delta t}{2}$
+
+  \State Apply integral anti-windup:
+  \If{$v_{int} > 10$} $v_{int} \gets 10$ \EndIf
+  \If{$v_{int} < -10$} $v_{int} \gets -10$ \EndIf
+
+  \State Compute derivative term:
+  \Statex \hspace{1em} $v_{deriv} = \frac{e_\omega - e_{\omega,prev}}{\Delta t}$
+
+  \State Compute torque-producing current reference:
+  \Statex \hspace{1em} $I_q^{ref} = K_{p,vel} e_\omega + K_{i,vel} v_{int} + K_{d,vel} v_{deriv}$
+
+  \State Apply torque saturation:
+  \If{$I_q^{ref} > I_{q,max}$} $I_q^{ref} \gets I_{q,max}$ \EndIf
+  \If{$I_q^{ref} < -I_{q,max}$} $I_q^{ref} \gets -I_{q,max}$ \EndIf
+
+  \State Store previous error:
+  \Statex \hspace{1em} $e_{\omega,prev} \gets e_\omega$
+
+  \State Output current reference:
+  \Statex \hspace{1em} $\text{Return } I_q^{ref}$
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+
+
+    
+
 
 
  
@@ -196,11 +430,465 @@ This produces three sinusoidal PWM waveforms that drive the motor. This allows t
  
     
 
-\subsection{Student Heading}
+\subsection{Visual Object Tracking}
+
+\begin{figure}[htb]
+        \centering
+        \includegraphics[width = \textwidth]{Figures/KCF_Diagram.pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{Higly abstracted block diagram taken from \textcolor{red}{ref}}
+        \label{fig: Motor_controller} 
+    \end{figure}
 
 
 
-    \subsubsection{Student subheading}
+
+
+The Kernelized Correlation Filter (KCF) is a tracking-by-detection algorithm that learns a discriminative correlation filter from an initial target appearance and uses it to efficiently localize the target in subsequent frames. It leverages the properties of circulant matrices and the Discrete Fourier Transform (DFT) to perform training and detection in the frequency domain, which significantly reduces computational cost. In the implementation used in this work, Histogram of Oriented Gradients (HOG) features are employed instead of raw pixel intensities to improve robustness against illumination changes.
+
+
+
+Let \( x \) be the feature representation (HOG descriptor) of the target patch extracted from the reference frame. The objective is to learn a correlation filter \( w \) that produces a high response when the filter is correlated with the target and low responses elsewhere. This can be seen as a ridge regression problem:
+
+\begin{equation}
+    \min_{w} \sum_i \left| w^T x_i - y_i \right|^2 + \lambda \| w \|^2,
+    \label{eq:ridge}
+\end{equation}
+
+where \( x_i \) is all cyclic shifts of the base sample \( x \), \( y_i \) denotes the Gaussian-shaped response centered on the target, and \( \lambda \) is a regularization term. This trains the learned filter to produce a strong response at the target position and weaker responses elsewhere.
+
+Because the matrix \( X \) formed by all cyclic shifts of \( x \) is circulant, it can be diagonalized by the DFT matrix \( F \)\cite{none} :
+
+\begin{equation}
+    X = F \, \text{diag}(\hat{x}) \, F^H,
+\end{equation}
+
+where \( \hat{x} \) is the DFT of \( x \) Substituting this into \eqref{eq:ridge}, the optimal filter in the frequency domain becomes:
+
+\begin{equation}
+    \hat{w} = \frac{\hat{x}^* \odot \hat{y}}{\hat{x}^* \odot \hat{x} + \lambda},
+    \label{eq:w_hat}
+\end{equation}
+
+where \( \odot \) denotes element-wise multiplication, and \( ^* \) represents complex conjugation. This allows the training process to be carried out efficiently using element-wise operations in the frequency domain.
+
+
+
+Instead of learning a linear correlation filter, KCF applies the kernel trick, which maps samples into a high-dimensional feature space via a kernel function \( k(x, z) \). In the dual representation, the regression problem becomes:
+
+\begin{equation}
+    \alpha = (K + \lambda I)^{-1} y,
+\end{equation}
+
+where \( K \) is the kernel matrix constructed from all cyclic shifts of \( x \). Using the circulant property, the solution in the frequency domain can be expressed as:
+
+\begin{equation}
+    \hat{\alpha} = \frac{\hat{y}}{\hat{k}^{xx} + \lambda}.
+\end{equation}
+\label{eq:alpha}
+
+For a patch \( z \) in the next frame, the response map is computed as:
+
+\begin{equation}
+    f(z) = \mathcal{F}^{-1}(\hat{k}^{xz} \odot \hat{\alpha}),
+\end{equation}
+
+where \( \hat{k}^{xz} \) is the DFT of the kernel correlation between \( x \) and \( z \), and the location of the maximum value in \( f(z) \) corresponds to the is the estimated target position.
+
+For the Gaussian kernel commonly used in KCF, the correlation between \( x \) and \( z \) is given by:
+
+\begin{equation}
+    k(x, z) = \exp\left(-\frac{1}{\sigma^2} \left(\|x\|^2 + \|z\|^2 - 2 \mathcal{F}^{-1}(\hat{x}^* \odot \hat{z})\right)\right),
+    \label{eq:gauss}
+\end{equation}
+
+where \( \sigma \) controls the kernel width. This formulation allows efficient computation of all pairwise correlations between cyclic shifts of \( x \) and \( z \) using FFTs.
+
+Instead of using raw greyscale values, HOG features are extracted from the target and search regions. Each HOG descriptor encodes the distribution of edge orientations within local cells, providing a reduced feature representation. The correlation in the Fourier domain is then computed across all feature channels as:
+
+\begin{equation}
+    \hat{k}^{xz} = \sum_{c=1}^{d} \hat{x}_c^* \odot \hat{z}_c,
+\end{equation}
+
+where \( d \) is the number of HOG channels. Using HOG features significantly improves robustness against lighting variations, partial occlusions, and non-rigid deformations.
+
+After estimating the new target position, the model parameters are updated to adapt to appearance changes using an exponential moving average:
+
+\begin{align}
+    \hat{x}_t &= (1 - \eta) \hat{x}_{t-1} + \eta \hat{x}_{\text{new}}, \\
+    \hat{\alpha}_t &= (1 - \eta) \hat{\alpha}_{t-1} + \eta \hat{\alpha}_{\text{new}},
+\end{align}
+
+where \( \eta \) is the learning rate controlling the update speed. A smaller \( \eta \) provides stability, while a larger value allows faster adaptation to changes in target appearance.
+
+
+The main advantages of the HOG-based KCF tracker include:
+\begin{itemize}
+    \item Real-time performance due to FFT-based computations.
+    \item Robustness to illumination and small geometric variations.
+    \item Ability to model nonlinear relationships using the kernel trick.
+\end{itemize}
+
+However, KCF has limitations such as:
+\begin{itemize}
+    \item Sensitivity to large scale changes and occlusions.
+    \item Lack of a re-detection mechanism when the target is lost.
+    \item Fixed template size unless extended with scale adaptation techniques (e.g., DSST).
+\end{itemize}
+
+\subsubsection{KCF Implementation}
+
+
+During initialization, a region of interest (ROI) is selected around the target object in the first frame. The corresponding image patch is extracted, resized to a fixed template size, and converted into its HOG representation.  
+A 2D Hann window is applied to the feature map to reduce boundary effects during the Fourier transform:
+\[
+w(x, y) = 0.5 \left(1 - \cos\left(\frac{2\pi x}{W-1}\right)\right)
+           0.5 \left(1 - \cos\left(\frac{2\pi y}{H-1}\right)\right)
+\]
+A Gaussian-shaped desired response is then generated to represent the ideal filter output, centered at the target location. Both the feature map and Gaussian label are transformed into the frequency domain using a Discrete Fourier Transform (DFT). The initial correlation filter $\alpha_f$ is trained using equation \ref{eq:alpha}. Where $Y$ is the DFT of the Gaussian response, $K_{xx}$ is the auto-correlation of the training sample in the frequency domain, and $\lambda$ is a small regularization constant.
+
+\begin{figure}[H]
+        \centering
+        \includegraphics[width = \textwidth]{Figures/KCF_Init.pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{Higly abstracted block diagram taken from \textcolor{red}{ref}}
+        \label{fig: KCF_Init} 
+    \end{figure}
+
+    Figure \ref{fig: KCF_Init} shows the initialization procedure, which also indicates the resolution parameters of different aspects during its execution. The smaller $640\times480$ resolution was chosen to improve the performance of the KCF algorithm by reducing the number of computations required to calculate the HOG feature. It was found to be at a good middle ground between tracking performance and frame rate. 
+
+
+
+
+    
+    \begin{algorithm}[H]
+\caption{createGaussianResponse(sz)}
+\label{alg:createGaussianResponse}
+\begin{algorithmic}
+\Require cellGrid dimensions: \((\text{width}, \text{height})\), parameter \(P.\text{SigmaFactor}\)
+\Ensure returns a 2D Gaussian response map centered at \((0, 0)\)
+\State \(\text{labels} \gets \text{zeros}( \text{cellGrid.height}, \text{cellGrid.width} )\)
+\State \(c_x \gets \text{cellGrid.width} / 2.0\)
+\State \(c_y \gets \text{cellGrid.height} / 2.0\)
+\State \(\sigma \gets \sqrt{(\text{cellGrid.width} \times \text{cellGrid.height})} \times P.\text{SigmaFactor}\)
+\State \(\sigma_s \gets \sigma^2\)
+\For{\(y = 0\) to \(\text{cellGrid.height} - 1\)}
+    \State \(d_y \gets y - c_y\)
+    \For{\(x = 0\) to \(\text{cellGrid.width} - 1\)}
+        \State \(d_x \gets x - c_x\)
+        \State \(\text{labels}[y, x] \gets \exp\left(-0.5 \times \frac{(d_x^2 + d_y^2)}{\sigma_s}\right)\)
+    \EndFor
+\EndFor
+\State \(\text{rot\_labels} \gets \text{roll}(\text{labels}, -\text{cellGrid.width}/2, -\text{cellGrid.height}/2)\)
+\State \((\text{minVal}, \text{maxVal}, \text{minLoc}, \text{maxLoc}) \gets \text{minMaxLoc}(\text{rot\_labels})\)
+\State Print: ``Gaussian range: [\(\text{minVal}, \text{maxVal}\)]''
+\State Print: ``Peak location: (\(\text{maxLoc.x}, \text{maxLoc.y}\))''
+\State \Return \(\text{rot\_labels}\)
+\end{algorithmic}
+\end{algorithm}
+Algorith \ref{alg:createGaussianResponse} shows the pseudo code for creating the gausian response used in the training procedure which is created in the Init procedure. The parameter Sigma Factor is scales the standard deviation of the produced response. This way, the response can be tuned to fit certain tracking scenarios. In correlation-based tracking, the response peak is expected to be at the top-left corner (0,0) due to the way FFT-based convolution works. This is why the response is rolled before being used. Figure \ref{fig:Spacial_Gau} and \ref{fig:FFT_Gau} visually show why the roll is done.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
+  \captionof{figure}{Spacial view of Gasuian response after roll.}
+  \label{fig:Spacial_Gau}
+\end{minipage}%
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
+  \captionof{figure}{Frequency view of Gausian response after DFT.}
+  \label{fig:FFT_Gau}
+\end{minipage}
+\end{figure}
+
+
+
+
+\begin{algorithm}[H]
+\caption{makeHannWindow(sz)}
+\label{alg:makeHannWindow}
+\begin{algorithmic}
+\Require window size \(sz = (\text{width}, \text{height})\)
+\Ensure returns a 2D Hann window matrix
+\State \(\text{wx} \gets \text{zeros}(1, \text{sz.width})\)
+\State \(\text{wy} \gets \text{zeros}(1, \text{sz.height})\)
+\For{\(i = 0\) to \(\text{sz.width} - 1\)}
+    \State \(\text{wx}[0, i] \gets 0.5 \times \left(1 - \cos\left(\frac{2\pi i}{\text{sz.width} - 1}\right)\right)\)
+\EndFor
+\For{\(j = 0\) to \(\text{sz.height} - 1\)}
+    \State \(\text{wy}[0, j] \gets 0.5 \times \left(1 - \cos\left(\frac{2\pi j}{\text{sz.height} - 1}\right)\right)\)
+\EndFor
+\State \(\text{hann} \gets \text{transpose}(\text{wy}) \times \text{wx}\)
+\State \Return \(\text{hann}\)
+\end{algorithmic}
+\end{algorithm}
+
+To create the Hann window used to minimize discontinuities during the DFT process, algorithm \ref{alg:makeHannWindow} is used. The Hann coefficients are first computed separately for the vertical and horizontal directions. They are then multiplied to produce the complete 2D Hann window. There are some additional helper functions used during the initialization procedure. They are presented in the appendix with the code for the pseudo-code algorithms used in this report.
+
+For every new frame, a patch centered at the previous target is extracted and converted into an HOG feature. The Hann window is also applied for the same reason as in the Init procedure. The kernelized correlation between the current features and the stored model is computed in the frequency domain using equation \ref{eq:gauss}.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.7\linewidth]{Figures/KCF_Train.pdf}
+  \captionof{figure}{Flow diagram of init procedure of KCF.}
+  \label{fig:KCF_Train}
+\end{minipage}%
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/KCF_Update.pdf}
+  \captionof{figure}{Flow diagram of update/detect procedure of KCF.}
+  \label{fig:KCF_Update}
+\end{minipage}
+\end{figure}
+
+
+
+
+For both the Gaussian kernel case and a simple dot product for a linear kernel.  
+The response map is obtained by element-wise multiplication in the Fourier domain:
+\[
+R = \mathcal{F}^{-1}(\alpha_f \odot K_{xz})
+\]
+The peak of the response map indicates the displacement of the target. The new position is estimated by mapping this displacement back to the image frame.
+
+Finally, the filter is updated using a linear interpolation between the old and new models. This is to smooth the detection between frames.
+\[
+\alpha_f^{new} = (1 - \eta)\alpha_f^{old} + \eta \alpha_f^{current}
+\]
+where $\eta$ is the learning rate. This adaptive update allows the tracker to also handle moderate appearance changes while avoiding drift.
+
+\begin{algorithm}[H]
+\caption{Kernel Correlation in Frequency Domain for KCF Tracker}
+\label{alg:Kernel_Correlation}
+\begin{algorithmic}
+\Require $X_f$, $Z_f$ \Comment{Complex-valued frequency-domain feature maps}
+\Ensure $k_f$ \Comment{Kernel correlation in frequency domain}
+
+\State Assert $\text{size}(X_f) = \text{size}(Z_f)$
+\State Assert $\text{channels}(X_f) = \text{channels}(Z_f)$
+\State $bins \gets \text{channels}(X_f) / 2$
+
+\State Split $X_f$ into $\{X_c^r, X_c^i\}$ pairs
+\State Split $Z_f$ into $\{Z_c^r, Z_c^i\}$ pairs
+
+\State $accumulated \gets 0$
+
+\For{$i = 0$ to $bins - 1$}
+    \State $X_{bin} \gets (X_c^{r_i}, X_c^{i_i})$
+    \State $Z_{bin} \gets (Z_c^{r_i}, Z_c^{i_i})$
+    \State $tmp \gets Z_{bin} \odot X_{bin}^*$ \Comment{Element-wise complex conjugate multiplication}
+    \State $accumulated \gets accumulated + tmp$
+\EndFor
+
+\State $spatial \gets \text{IDFT}(accumulated)$ \Comment{Inverse DFT to spatial domain (real-valued)}
+\State $spatial_{shifted} \gets \text{roll}(spatial, rows/2, cols/2)$ \Comment{Center correlation peak}
+
+\If{$P.kernel = \text{Linear}$}
+    \State $k_f \gets \text{DFT}(spatial_{shifted})$
+    \State \Return $k_f$
+\Else
+    \State $xNorm \gets \text{spatialNormFromFreq}(X_f)$
+    \State $zNorm \gets \text{spatialNormFromFreq}(Z_f)$
+    \State $\sigma' \gets P.\sigma \sqrt{\max(xNorm \cdot zNorm, 10^{-6})}$
+    \State $tmp \gets \dfrac{xNorm + zNorm - 2 \cdot spatial_{shifted}}{2\sigma'^2}$
+    \State $k \gets e^{-tmp}$
+
+    \State Normalize $k \gets \dfrac{k}{\max(k)}$ \Comment{Ensure peak = 1}
+    \State $k_f \gets \text{DFT}(k)$
+    \State \Return $k_f$
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm \ref{alg:Kernel_Correlation} shows the detailed pseudo-code implementation of the kernel correlation procedure used in the KCF algorithm. It is essential that the HOG feature extraction is performed correctly and that the two feature maps in the kernel correlation have identical dimensions to ensure valid results.
+
+The core of the correlation process is carried out through element-wise complex multiplication in the frequency domain. To achieve this, each HOG feature map is first separated into its real and imaginary components. The complex correlation is then computed per feature channel. The resulting correlations from all feature channels are then summed to produce a single fused correlation map that represents the overall similarity between the two feature sets.
+
+Finally, the inverse discrete Fourier transform (IDFT) of the accumulated response is computed to obtain the correlation response in the spatial domain. A circular shift (roll) is then applied to move the response peak to the center of the frame, aligning it with the target’s expected location.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
+  \captionof{figure}{Spacial view of Gasuian response after roll.}
+  \label{fig:Spacial_Gau}
+\end{minipage}%
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
+  \captionof{figure}{Frequency view of Gausian response after DFT.}
+  \label{fig:FFT_Gau}
+\end{minipage}
+\end{figure}
+
+
+\subsubsection{HOG Implementation}
+
+\begin{figure}[H]
+        \centering
+        \includegraphics[width = \textwidth]{Figures/HOG_Flow (1).pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{Flow diagram of HOG feature extracion procedure.}
+        \label{fig: HOG_Flow} 
+    \end{figure}
+    
+The feature extraction process was also implemented from first principles to obtain dense HOG descriptors from each image patch, a high level flow diagram of HOG extraction is shown in \ref{fig: HOG_Flow}. The image is first converted to grayscale and convolved with Sobel kernels in the $x$ and $y$ directions to obtain gradient components $G_x$ and $G_y$, the implementation is shown in algorithm \ref{alg:computeGradients} . The magnitude and orientation are then computed as:
+\[
+M(x, y) = \sqrt{G_x^2 + G_y^2}, \quad 
+
+\theta(x, y) = \arctan2(G_y, G_x)
+\]
+The orientation is wrapped to the range $[0, 180)$ degrees and binned into a fixed number of orientation bins (in this case 9).
+
+
+\begin{algorithm}[H]
+\caption{computeGradients(gray)}
+\label{alg:computeGradients}
+\begin{algorithmic}
+\Require Grayscale image \(gray\)
+\Ensure Returns gradient magnitude and angle matrices
+\State Define Sobel kernels:
+\State \(S_x = \begin{bmatrix} -1 & 0 & 1 \\ -2 & 0 & 2 \\ -1 & 0 & 1 \end{bmatrix}, \;
+S_y = \begin{bmatrix} -1 & -2 & -1 \\ 0 & 0 & 0 \\ 1 & 2 & 1 \end{bmatrix}\)
+\State \(g_x \gets \text{convolve}(gray, S_x)\)
+\State \(g_y \gets \text{convolve}(gray, S_y)\)
+\State Compute magnitude and angle: \((magnitude, angle) \gets \text{cartToPolar}(g_x, g_y)\)
+\For{each pixel \((x, y)\) in \(angle\)}
+    \State Normalize angle to \([0, 180)\): \(angle(y, x) = (angle(y, x) \bmod 180)\)
+\EndFor
+\State \Return \((magnitude, angle)\)
+\end{algorithmic}
+\end{algorithm}
+
+
+Algorithm \ref{alg:computeGradients}'s code implementation is 
+
+
+The image is divided into small, non-overlapping cells of size $N \times N$, and for each cell, a histogram of gradient orientations is accumulated using the gradient magnitude as the weighting factor. This process is shown in algorithm \ref{alg:computeCellHistograms}.
+
+\begin{algorithm}[H]
+\caption{computeCellHistograms(magnitude, angle)}
+\label{alg:computeCellHistograms}
+\begin{algorithmic}
+\Require Magnitude and angle matrices
+\Ensure Returns 3D histogram array for each cell
+\State \(cellY \gets \lfloor \frac{height}{cellSize} \rfloor\), \(cellX \gets \lfloor \frac{width}{cellSize} \rfloor\)
+\State \(binWidth \gets 180 / bins\)
+\State Initialize \(hist[cellY][cellX][bins] \gets 0\)
+\For{each cell \((i, j)\)}
+    \For{each pixel \((x, y)\) in the cell}
+        \State \(mag \gets magnitude(y, x)\)
+        \State \(ang \gets angle(y, x)\)
+        \State \(bin \gets \lfloor ang / binWidth \rfloor \bmod bins\)
+        \State \(hist[i][j][bin] \gets hist[i][j][bin] + mag\)
+    \EndFor
+\EndFor
+\State \Return \(hist\)
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+
+
+
+These cell histograms are then normalized in overlapping blocks to achieve illumination invariance:
+\[
+v_{norm} = \frac{v}{\sqrt{\|v\|_2^2 + \epsilon}}
+\]
+where $v$ is the concatenated vector of gradient histograms in a block and $\epsilon$ is a small constant to prevent division by zero. The cell normalization algorithm is indicated in figure \ref{alg:computeCellHistograms}.
+The resulting feature map has one HOG descriptor vector per cell, and it is stored as a multi-channel matrix, where each channel corresponds to an orientation bin. This custom \texttt{HOGExtractor} module forms the visual feature representation input to the KCF filter.
+
+
+
+
+
+
+
+\begin{algorithm}[H]
+\caption{normalizeBlocks(cellHist)}
+\label{alg:normalizeBlocks}
+\begin{algorithmic}
+\Require 3D cell histogram array \(cellHist\)
+\Ensure Normalized block histograms
+\State Initialize \(normalizedHist\) and \(count\) arrays with zeros
+\For{each block \((i, j)\)}
+    \State Concatenate all histograms in block → \(blockHist\)
+    \State Compute L2-norm: \(norm = \sqrt{\sum blockHist^2 + 1e{-6}}\)
+    \For{each cell \((dy, dx)\) in block}
+        \For{each bin \(b\)}
+            \State \(normalizedHist[i+dy][j+dx][b] += cellHist[i+dy][j+dx][b] / norm\)
+        \EndFor
+        \State \(count[i+dy][j+dx]++\)
+    \EndFor
+\EndFor
+\For{each cell \((i, j)\)}
+    \If{\(count[i][j] > 0\)}
+        \State Average histograms: \(cellHist[i][j][b] = normalizedHist[i][j][b] / count[i][j]\)
+    \Else
+        \State Set \(cellHist[i][j][:] = 0\)
+    \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+\begin{figure}[H]
+\centering
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
+  \captionof{figure}{Spacial view of Gasuian response after roll.}
+  \label{fig:Spacial_Gau}
+\end{minipage}%
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
+  \captionof{figure}{Frequency view of Gausian response after DFT.}
+  \label{fig:FFT_Gau}
+\end{minipage}
+\end{figure}
+
+
+
+
+
+
+
+\subsection{Gimbal Design and Implementation}
+
+ 
+
+\begin{figure}[htb]
+\centering
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/Complete_Front.png}
+  \captionof{figure}{Front refrence view of gimabal.}
+  \label{fig:Complete_Front}
+\end{minipage}%
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/Complete_Isometric.png}
+  \captionof{figure}{Isometric reference view of gimabal.}
+  \label{fig:Complete_Isometric}
+\end{minipage}
+\end{figure}
+
+\begin{figure}[htb]
+        \centering
+        \includegraphics[width = 1.1\textwidth]{Figures/Detailed_Control (1).pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{Higly abstracted block diagram taken from \textcolor{red}{ref}}
+        \label{fig: HOG_Flow} 
+    \end{figure}
+
+
     
 
     

@@ -1,6 +1,16 @@
-\subsection{Gimbal Approach}
 
-\begin{figure}[H]
+
+The overall aim of this project was to develop a real-time, vision-based gimbal control system capable of stabilizing and tracking a target object. To achieve this, the problem was approached through an iterative process that combined mechanical modeling, sensor fusion, control system design, and computer vision. The approach focused on establishing a robust control structure capable of maintaining stable orientation under motion disturbances while using a computationally efficient tracking algorithm suitable for embedded platforms.
+
+\subsection{Concept Design}
+
+The conceptual design of the gimbal system was derived from the functional requirements identified in the project proposal. The primary system functions included:  real-time attitude stabilization of the camera platform, and visual tracking of a target within the camera field of view. These were realized through two major subsystems. The stabilization and control subsystem and the vision-based tracking subsystem.
+
+Mechanically, the gimbal was implemented as a three-axis system comprising yaw, roll, and pitch axes. Each axis is actuated by a brushless DC motor driven through a Field-Oriented Control (FOC) scheme to ensure smooth torque generation and precise angular rate control. The orientation convention adopted for the gimbal is illustrated in Figures \ref{fig:Gimbal_Front_Ref} and \ref{fig:Gimbal_Refrence_Left}. The base of the gimbal corresponds to the inertial reference frame, with the yaw (\(\phi\)) axis defined as the base rotation. The roll (\(\theta\)) axis connects the base frame to the intermediate frame, and finally, the pitch (\(\omega\)) axis attaches the camera or end-effector reference frame.
+
+This yaw–roll–pitch coordinate frame was selected as it provides a direct correspondence to the physical gimbal structure, simplifies kinematic modelling, and allows near-decoupled control of horizontal motion. Furthermore, it aligns with IMU sensor outputs, enabling straightforward mapping of gyroscope measurements to the physical axes.
+
+\begin{figure}[htb]
 \centering
 \begin{minipage}{.5\textwidth}
   \centering
@@ -16,8 +26,32 @@
 \end{minipage}
 \end{figure}
 
+\subsection{Control Approach}
+
+To achieve stable and accurate control, the typical casscaded control structure was chosen  \cite{none}, consisting of an inner and an outer control loop. The inner loop regulates the angular velocity of each gimbal axis based on gyroscope feedback. It is responsible for disturbance rejection and fast dynamic response, ensuring that external disturbances or platform movements are quickly compensated for. The outer loop operates at a lower bandwidth and is responsible for visual target tracking. This loop generates angular rate commands for the inner loop based on visual tracking errors or desired reference angles.
+
+A complete FOC current controller was implemented in series with the inner rate controller to achieve smooth torque generation, reduced noise, and improved control precision at low angular velocities. This hierarchical control structure allows each axis to be controlled independently, improving stability and enabling fine-tuned dynamic performance.
+
+\subsection{Visual Tracking Approach}
+
+The visual tracking subsystem was developed to provide autonomous object tracking using real-time video feedback from the camera. A tracking-by-detection approach was selected, as it offers a good balance between robustness and computational efficiency. Specifically, the Kernelized Correlation Filter (KCF) algorithm was implemented due to its high processing speed and satisfactory tracking performance in moderately challenging environments. The KCF tracker processes the incoming video stream to estimate the position of the target within each frame. The resulting positional error in image space is then fed to the outer control loop that then converts it into angular rates  for the inner control loop which then effectively steers the gimbal to re-center the target in the Field-of-View (FOV).
+
+\subsection{Design Alternatives and Trade-offs}
+
+Several design alternatives were considered during the conceptual phase. For motor control, the choice was between simple PWM-based control and full FOC. FOC was ultimately chosen for its superior torque linearity and smoother operation, particularly important for small-angle corrections in stabilization. Similarly, for the tracking algorithm, alternatives such as Mean-Shift, CSRT, and MOSSE were evaluated. KCF was selected as a compromise between accuracy and real-time performance, given the limited processing capability of the target embedded platform. Absolute position control was also considered for the gimbal however, the rate control approach described above was chosen for its simplicity,  and effectiveness in achieving smooth and stable motion.
+
+% A refrence notation that was chosen for the gimbal coordinate frames are sidplayed in figure \ref{fig:Gimbal_Front_Ref} and \ref{fig:Gimbal_Refrence_Left}. The zero coordinate frame and the phi /yaw axis of rotation is attached to the base of the gimbal. The end effector/ body reference frame is attached to coordinate frame 2 and the ptich/ omega axis of rotation. Connecting the base reference frame to body reference frame is coordinate frame 1  or the theta/roll axis of rotation.
+%  The above mentioned coordiante frame was chosen to provide simplified kinematic modelling as well as decoupling of coontrol in the horizontal position. 
+
+
 
     
-\subsection{Control Approach}
+% \subsection{Control Approach}
+% The  control that was chosen for this gimbal control system is the typical 2 control loop approach. The inner loop  tracks angular rate commands and does disturbance rejection based on gyroscope measurements. Cascaded on top of this is a lower bandwidth outer loop controller that s responsible for the tracking which uses the error in the video frame and intrinsic camera properties to calculate control rate commands to send to inner loop to center the object in the video frame.
+
+% To enable smoother movement Complete FOC control was implemented in series with a rate controller to control the motor acuation. 
+
+% \subsubsection{Visual Object Tracking}
+%  A Object by detection VOT was chosen for its improved performance above other methods. Specifically KCF was chosen for its computational efficiency as well as for its overall level of robustness compared to similar performance tracking by detection methods.
     
     
