@@ -26,30 +26,31 @@
     \end{table} 
     
     
-\subsection{System block diagram} % REQUIRED HEADING
+\subsection{System block diagram} % REQUIRED HEADING    
 
-     In Figure \ref{fig: flowdiagram} there is a flow diagram. \\
-
-    \begin{figure}[htb]
+    \begin{figure}[H]
         \centering
-        \includegraphics[width = \textwidth]{Figures/Control_Block_Diagram.pdf} % Change relative page width size next to width
+        \includegraphics[width = 1.1\textwidth]{Figures/System_Block_Diagram.pdf} % Change relative page width size next to width
         \captionsetup{singlelinecheck = false, justification=justified}
         \caption{System Block Diagram of smart camera gimbal system.}
         \label{fig: System_Block_Diagram} 
     \end{figure}
+
+    The system block diagram shown in figure \ref{fig: System_Block_Diagram} is a highly abstracted flow diagram of the complete smart camera gimbal system. Blocks with names starting with \textbf{M} are a large subsystem/component. The Blocks which are labeled with an \textbf{I} or \textbf{F}, are intermediate processes and feedback from the gimbal.
+
+    The \textbf{M0} shows that the chosen object tracker is the KCF algorithm. This block diagram differs from the functional block diagram in section \ref{sec:proposal} by only having a tracking block. This is done because KCF is a tracking-by-detection algorithm. The KCF algorithm  provides inputs to the point and track algorithm (\textbf{M1}), which is responsible for keeping the target centered in the video frame. Block \textbf{M2} is the inner loop controller that is responsible for doing disturbance rejection as well as moving the camera position to what reference \textbf{M1} provides. 
+   
+    The motor control is split into two separate controllers, namely \textbf{M3} and \textbf{M4}. \textbf{M3} is responsible for regulating the motor rates that are specified by \textbf{M2}. Additionally, it is also responsible for locking the position of the motor if required. Block \textbf{M4} is directly in control of the motor torque. It is the endpoint of the cascaded control structure and is responsible for motor actuation through the motor drivers \textbf{M5}.
+
+    The KCF algorithm \textbf{M0} requires video feedback (\textbf{F2}) from the camera to function, but some intermediate processes are required. Block \textbf{I2} is responsible for functions like image resizing and gray scaling. Where \textbf{I3} is HOG feature extraction, which is an image processing step that improves the robustness of the KCF algorithm. The blocks \textbf{I0} and \textbf{I1} are responsible for filtering noise feedback from the blocks \textbf{F0} and \textbf{F1}.
+
     
 
 
-\subsection{Motor Implementation and Control}
-\label{sec:Hardware Implementation}
-\begin{figure}[htb]
-        \centering
-        \includegraphics[width = \textwidth]{Figures/Hardware_Flow_Diagram.pdf} % Change relative page width size next to width
-        \captionsetup{singlelinecheck = false, justification=justified}
-        \caption{System hardware diagram indicating connectivity and interactions between hardware components. The connections to the power supply is not indicated to avoid overcluttering the figure.}
-        \label{fig: Hardware_Flow_Diagram} 
-    \end{figure}
-The design and implementation of the gimbal system required no first-principles design of hardware. All the hardware that was used in the deign/construction of the gimbal was taken off the shelf. It includes the following components:
+\subsection{Hardware Implementation}
+\label{sec: Hardware Implementation}
+
+    The design and implementation of the gimbal system required no first-principles design of hardware. All the hardware that was used in the deign/construction of the gimbal was taken off the shelf. It includes the following components:
 \begin{itemize}
     \item Three BLDC gimbal motors and corresponding encoders.
     \item Three BLDC motor driver and current sensing modules.
@@ -59,39 +60,127 @@ The design and implementation of the gimbal system required no first-principles 
     \item A camera module that is able to interface with the chosen SBC.
     \item Power supply circuitry consisting of a battery and a buck converter.
     \item Lastly a relativly small 6-axis IMU.
- 
 \end{itemize}
+ 
 
-Figure \ref{fig: Hardware_Flow_Diagram} shows the interaction and communication between the hardware components.  
 
-\subsubsection{Motors}
-\label{subsec: Motors}
 
-Gimbal typically requires extremely smooth and accurate motor actuation to be able to effectively do disturbance rejection without causing jerking in the camera frame. Choosing motors that have the above-mentioned properties is important and additionally it would be beneficial for the motor to be lightweight to make balancing the gimbal easier, as well as reducing the moment of Inertia.This results in less actuation force required to control the gimbal.
+Figure \ref{fig: Hardware_Flow_Diagram} shows the interaction and communication between the hardware components. 
 
-\begin{table}[h]  \centering  \begin{tabular}{|c||c|c|c|c|}    \hline    Motor Type & Efficiency& Size (mm) & Torque (kg/cm) & Weight (g) \\ 
-\hline   BLDC Motor and encoder (MKS YT2804) & High &33x18 & unkown (High) & 40 \\ 
-\hline    Stepper  Motor ( NEMA14) & Moderate & 35x28 & 25.97& 140 \\ 
-\hline    DC Motor and encoder ( GB37Y3530-12V-83R) & Moderate &37x70& 45 & 205 \\ \hline  \end{tabular}  \caption{Performance Differences Between Motor Types that were considered.}  \label{tab:motor_performance}\end{table}
+ \begin{figure}[H]
+        \centering
+        \includegraphics[width = \textwidth]{Figures/Hardware_Flow_Diagram.pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{System hardware diagram indicating connectivity and interactions between hardware components..}
+        \label{fig: Hardware_Flow_Diagram} 
+    \end{figure}
+    
+A gimbal typically requires extremely smooth and accurate motor actuation to be able to effectively do disturbance rejection without causing jerking in the camera frame. Choosing motors that have the above-mentioned properties is important and additionally it would be beneficial for the motor to be lightweight to make balancing the gimbal easier, as well as reducing the moment of Inertia. This results in less actuation force required to control the gimbal.
+
+\begin{table}[ht]
+\centering
+\caption{Performance differences between motor types that were considered.}
+\label{tab:motor_performance}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{} l c c c c @{}}
+\toprule
+\textbf{Motor Type} & \textbf{Efficiency} & \textbf{Size (mm)} & \textbf{Torque (kg/cm)} & \textbf{Weight (g)} \\
+\midrule
+BLDC Motor and Encoder (MKS YT2804) & High & 33×18 & Unknown (High) & 40 \\
+\addlinespace
+Stepper Motor (NEMA14) & Moderate & 35×28 & 25.97 & 140 \\
+\addlinespace
+DC Motor and Encoder (GB37Y3530-12V-83R) & Moderate & 37×70 & 45 & 205 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Only BLDC and stepper motors are able to be controlled precisely at low speeds without requiring gearing. They are able to achieve it through micro-stepping (stepper motors) and FOC (BLDC). Table \ref{tab:motor_performance} shows that the BLDC motor has the best performance compared to other types of motors at the same price point. The increased performance of the BLDC motor is why it was used to construct the gimbal. Specifically, the MKS YT2804 motor was chosen. It comes paired with an AS5600 magnetic rotary position sensor.
 
-A BLDC motor is a type of electric motor that uses an electronic controller instead of the mechanical brushes and commutator found in traditional brushed motors to manage the flow of current.  
-\\
-The operation of a BLDC motor is based on the interaction between a stationary set of electromagnets and a rotating set of permanent magnets, which is a process called electric commutation. It works like the following:
+% A BLDC motor is a type of electric motor that uses an electronic controller instead of the mechanical brushes and commutator found in traditional brushed motors to manage the flow of current.  
+% \\
+% The operation of a BLDC motor is based on the interaction between a stationary set of electromagnets and a rotating set of permanent magnets, which is a process called electric commutation. It works like the following:
 
-\begin{enumerate}
-    \item Sensing the Position: The rotor position sensor detects the current angle of the permanent magnets on the rotor.
-    \item Activating Stator Windings: The electronic controller receives the rotor's position data. Based on this, it determines which of the stator windings to energize (turn ON) and in which polarity (North or South). This creates a temporary electromagnet.
-    \item Generating Torque: The permanent magnets on the rotor are either attracted to an opposite pole (N-S) or repelled by a like pole (N-N or S-S) of the energized stator winding. This force generates torque and causes the rotor to turn.
-    \item Continuous Rotation: Just before the rotor magnets fully align with the energized winding, the controller switches the current to the next set of stator windings in a precisely timed sequence. This constantly shifts the magnetic field, effectively "pulling" or "chasing" the rotor in continuous motion.
+% \begin{enumerate}
+%     \item Sensing the Position: The rotor position sensor detects the current angle of the permanent magnets on the rotor.
+%     \item Activating Stator Windings: The electronic controller receives the rotor's position data. Based on this, it determines which of the stator windings to energize (turn ON) and in which polarity (North or South). This creates a temporary electromagnet.
+%     \item Generating Torque: The permanent magnets on the rotor are either attracted to an opposite pole (N-S) or repelled by a like pole (N-N or S-S) of the energized stator winding. This force generates torque and causes the rotor to turn.
+%     \item Continuous Rotation: Just before the rotor magnets fully align with the energized winding, the controller switches the current to the next set of stator windings in a precisely timed sequence. This constantly shifts the magnetic field, effectively "pulling" or "chasing" the rotor in continuous motion.
     
-\end{enumerate}
+    
+% \end{enumerate}
+
+\paragraph{Processing Platforms}
+such as microcontrollers and Single Board Computers (SBCs) are essential components in the gimbal system. The microcontrollers are responsible for both motor control and overall gimbal control. The motor controllers require a high clock speed and reliable communication interfaces to ensure stable and responsive control. Table~\ref{tab:mcu_basic_compare} compares several microcontrollers that were evaluated for this purpose.
+
+The \textbf{STM32G491} was selected as the central controller due to its wide range of communication peripherals and high processing performance. The \textbf{STM32G431} was chosen as the motor controller because of its high clock speed, advanced timer capabilities, and precise PWM generation. Additionally, it is offered in a smaller package compared to the other platforms. The final selections were also strongly influenced by factors such as component availability, development ecosystem, and cost efficiency.
 
 
-\subsubsection{Field Oriented Control (FOC)}
+\begin{table}[htb]
+\centering
+\caption{Comparison of viable microcontrollers.}
+\label{tab:mcu_basic_compare}
+\renewcommand{\arraystretch}{1.3} % adds row spacing for readability
+\begin{tabular}{@{} l c p{3.5cm} p{3cm} p{3.5cm} @{}}
+\toprule
+\textbf{Microcontroller} & \textbf{Max Clock (MHz)} & \textbf{DMA / Communication} & \textbf{ADC Features} & \textbf{PWM / Timers} \\
+\midrule
+\textbf{STM32G491} & 170 & 16-channel DMA with DMAMUX; 5×USART, 3×SPI, 3×I2C, 2×FDCAN, USB FS & 3×12/16-bit ADCs  & 7×16-bit + 2×32-bit timers, advanced PWM (up to 6 ch/timer) \\
+\addlinespace
+\textbf{STM32G431} & 170 & Multi-channel DMA; 3×USART, 2×SPI, 2×I2C, 1×CAN & Up to 3×16-bit ADCs  & 6×16-bit timers; center-aligned and complementary PWM \\
+\addlinespace
+\textbf{ATSAMD51} & 120 & 32-channel DMAC; 6×SERCOM (UART/SPI/I2C); USB FS & Dual 12-bit ADCs  & Up to 12×TCC/TC timers, 24 PWM outputs (16-bit) \\
+\addlinespace
+\textbf{ESP32-S3} & 240 (dual core) & GDMA (5 TX + 5 RX); SPI, UART, I2C, I2S, CAN (TWAI), Wi-Fi, BLE & 2×12-bit ADCs & 8×PWM channels (LEDC), motor-control timers up to 40 MHz \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+The  \textbf{ASUS Tinker Board R2.0} was selected as the SBC due to its high number of available GPIO pins and relatively high processor clock speed, which provide flexibility for peripheral interfacing and responsive real-time performance. The Tinker Board is also a good middle ground between performance and power consumption, which is beneficial for a system that is battery powered. Additionally, the presence of a CSI port made it compatible with the typical low-cost small camera modules used in these applications. Table \ref{tab:sbc_comparison} provides a comparison of the Tinker Board R2.0 with other similar single-board computing platforms.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of viable single-board computers (SBCs).}
+\label{tab:sbc_comparison}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{} l X X X X @{}}
+\toprule
+\textbf{SBC} & \textbf{Processor / Clock} & \textbf{Memory} & \textbf{Connectivity} & \textbf{GPIO / Expansion} \\
+\midrule
+\textbf{ASUS Tinker Board R2.0} &
+Rockchip RK3288, Quad ARM Cortex-A17 @ 1.8 GHz &
+2 GB LPDDR3 &
+Gigabit Ethernet, Wi-Fi 802.11 b/g/n, BT 4.0, 4×USB 2.0, HDMI &
+40-pin GPIO, CSI + DSI interfaces \\
+\addlinespace
+\textbf{Raspberry Pi 4 Model B} &
+Broadcom BCM2711, Quad ARM Cortex-A72 @ 1.5 GHz &
+2–8 GB LPDDR4 &
+Gigabit Ethernet, Wi-Fi 802.11ac, BT 5.0, 2×USB 3.0, 2×USB 2.0, 2×micro-HDMI &
+40-pin GPIO, CSI + DSI interfaces \\
+\addlinespace
+\textbf{Odroid XU4} &
+Samsung Exynos5422, 8-core (4×A15 @ 2.0 GHz + 4×A7 @ 1.4 GHz) &
+2 GB LPDDR3 &
+Gigabit Ethernet, 2×USB 3.0, 1×USB 2.0, HDMI 1.4a &
+30-pin GPIO header, eMMC slot \\
+\addlinespace
+\textbf{NVIDIA Jetson Nano} &
+Quad ARM Cortex-A57 @ 1.43 GHz + 128-core Maxwell GPU &
+4 GB LPDDR4 &
+Gigabit Ethernet, 4×USB 3.0, HDMI + DisplayPort, MIPI CSI &
+40-pin GPIO , I2C/SPI/UART available \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+
+
+\subsection{Motor Control}
 \label{subsec:Field Oriented Control}
- As mentioned in section \ref{subsec: Motors} the gimbal requires precise control over the torque and velocity of the motors. FOC was chosen as it is the most precise and efficient method to control a BLDC motor. It was implemented from first principles and the implementation and explanation follow below:
+ As mentioned in section \ref{sec: Hardware Implementation } the gimbal requires precise control over the torque and velocity of the motors. FOC was chosen as it is the most precise and efficient method to control a BLDC motor. 
 
 \begin{figure}[htb]
         \centering
@@ -103,7 +192,7 @@ The operation of a BLDC motor is based on the interaction between a stationary s
 
    
 
-Field-Oriented Control (FOC) is a method for controlling AC motors such as PMSMs and BLDCs by aligning the stator current vector with the rotor magnetic field. This allows the torque and flux components of the current to be controlled independently, similar to a DC motor.
+Field-Oriented Control (FOC) is a method for controlling AC motors such as PMSMs and BLDCs by aligning the stator current vector with the rotor magnetic field. This allows the torque and flux components of the current to be controlled independently, similar to a DC motor. Figure \ref{fig: FOC_Diagram} shows the control structure for FOC.
 
 
 
@@ -176,19 +265,17 @@ This produces three sinusoidal PWM waveforms that drive the motor. This allows t
 \subsubsection{Motor Controller implementation}
 \label{subsec: Motor_Controller_imp}
 
-As previously stated in section \ref{subsec:Field Oriented Control} FOC provides the best possiblele efficiency and precise control for BLDC motors thus it was chosen to do the actuation of the Gimbal mechanism.
-
-It was also chosen to do FOC from first principles to provide better control of aspects such as communication and control speed. Making use of peripherals like the direct memory access units (DMA) enabled reliable communication between the motor controllers and the main controller without slowing down the FOC control loop.
-
-
 
 \begin{figure}[htb]
         \centering
-        \includegraphics[width = \textwidth]{Figures/Motor_controller_diagram.pdf} % Change relative page width size next to width
+        \includegraphics[width = 1.1\textwidth]{Figures/Motor_controller_diagram.pdf} % Change relative page width size next to width
         \captionsetup{singlelinecheck = false, justification=justified}
         \caption{FOC Software implementation flow diagram without Interupt Service Routine (ISR).}
         \label{fig: Motor_controller} 
     \end{figure}
+
+
+ FOC was first implemented using the simpleFOC library as specified in the proposal. Unfortunately, the library is limited by the Arduino framework and does not allow for fast communication without motor jittering. The library is also processing heavy, which results in a slower control frequency. This would reduce the control precision of the motors and would in return prevent the proper stabilization of the gimbal. To solve this problem it was chosen to do FOC from first principles. This provides better control of aspects such as communication and control speed. This also enables the use of the direct memory access units (DMA). This enabled reliable communication between the motor controllers and the main controller without slowing down the FOC control loop and preventing jitter.
 
 
 
@@ -198,7 +285,7 @@ The AS5600 magnetic encoders used for rotor position measurement introduced meas
 
 Accurate velocity estimation was essential for achieving stable and precise velocity control. However, due to quantization and measurement noise in the position sensor, the velocity estimate derived from discrete differentiation exhibited significant noise. To address this issue, a two-state Kalman Filter (KF) was implemented to simultaneously denoise the position signal and estimate the motor velocity.
 
-The continuous-time state-space model used in the Kalman Filter is expressed as:
+The state-space model used in the Kalman Filter is expressed as:
 
 \begin{equation}
 \begin{aligned}
@@ -223,7 +310,7 @@ x(t) + v(t)
 \label{eq:kalman_ct_model}
 \end{equation}
 
-where $x(t) = \begin{bmatrix} \theta(t) & \omega(t) \end{bmatrix}^\top$ represents the state vector containing the rotor position $\theta$ and velocity $\omega$; $w(t)$ denotes the process noise modeling unmodeled dynamics and external disturbances; and $v(t)$ represents the measurement noise associated with the encoder.
+where $x(t) = \begin{bmatrix} \theta(t) & \omega(t) \end{bmatrix}^\top$ represents the state vector containing the rotor position $\theta$ and velocity $\omega$. $w(t)$ is the process noise modeling unmodeled dynamics like the accelerarion and external disturbances.$v(t)$ represents the measurement noise associated with the encoder.
 
 The discrete-time form of the model, with sampling period $\Delta t$, is given by:
 
@@ -249,11 +336,23 @@ x_k + v_k
 \label{eq:kalman_dt_model}
 \end{equation}
 
-This model enabled the Kalman Filter to provide smooth and accurate estimates of both position and velocity, even in the presence of encoder noise. The estimated velocity $\hat{\omega}$ was subsequently used as feedback for the outer velocity control loop, resulting in improved dynamic response and steady-state accuracy.
+This model allowed the Kalman Filter to produce accurate estimates of both position and velocity, even in the presence of encoder measurement noise. The estimated velocity $\hat{\omega}$ was subsequently used as feedback for the outer velocity control loop, resulting in an improved dynamic response and enhanced steady-state accuracy.
 
-The choice of a two-state Kalman Filter, consisting of position and velocity as the estimated states, was made instead of the conventional three-state model that includes acceleration. In the implemented control architecture, the motor torque, and therefore acceleration, is already indirectly controlled by the inner FOC current control loop. 
+A two-state Kalman Filter, consisting of position and velocity as the estimated states, was selected instead of a three-state model that also includes acceleration. In the implemented control architecture, the motor torque and thus the acceleration is already indirectly regulated by the inner FOC current control loop. As a result, acceleration was treated as a disturbance within the system dynamics and modeled as part of the process noise in the filter.
 
-Additionally, incorporating acceleration as a third state would increase the computational burden and tuning complexity without offering a significant improvement in estimation accuracy. Since the encoder provides position measurements at a sufficiently high sampling rate, the velocity can be accurately inferred through the dynamic model of the two-state filter. 
+Including acceleration as a third state would have increased both the computational load and tuning complexity without providing a meaningful improvement in estimation accuracy. This is because the encoder measurements were available at a sufficiently high sampling rate, and the BLDC motors were capable of rapidly reaching the commanded velocity. Consequently, the velocity could be reliably inferred from the two-state dynamic model.
+\begin{figure}[H]
+        \centering
+        \includegraphics[width = \textwidth]{Figures/Kalman_filter_sim.png} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{FOC Software implementation flow diagram without Interupt Service Routine (ISR).}
+        \label{fig: Kalman_filter_sim} 
+    \end{figure}
+
+    Figure \ref{fig: Kalman_filter_sim} shows a simulation of the Kalman filter that is implemented for the FOC control. This simulation shows satisfactory filtering and estimation performance. In addition to verifying the Kalman filter approach the simulation was used to find applicable values for initializing the Kalman filter. These values were then further adjusted on the controller to better fit the real system.
+
+
+
 
 
 % The inner loop control loop required velocity-controlled motors. A cascaded control design was implemented where each motor controller consist of a current controller (FOC) and a velocity controller cascaded on top of it. PI and PID controllers respectively.
@@ -261,8 +360,311 @@ Additionally, incorporating acceleration as a third state would increase the com
 % The attached AS5600 magnetic encoders of the BLDC motors had some noise when measuring the position of the motor. Noise was also present in the in-line current sensing. To reduce the noise in the current sensing data 16\times oversampling was implemented. Additionally, a heuristic-tuned exponential filter was then applied to remove any remaining noise. The sampling of the current sensing had to occur at the center point of the generated PWM signals to accurately measure the current of the motor. This was dynamically triggered by the the timer of the PWM signal, which ran at $20Khz$.
 
 % An accurate velocity estimate of the motors was required to enable precise velocity control. The position sensing also had less than favorable amounts of noise. To solve both these problems, a 2-state Kalman Filter was implemented to reduce the noise of the position sensing and to accurately estimate the velocity of the motor. Equation \ref{} shows the state-space model of the kalman filter.
-\begin{algorithm}[H]
+
+
+
+
+
+
+
+    
+
+
+
+ 
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+\newpage
+
+\subsection{Gimbal Design and Implementation}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/Complete_Front.png}
+  \captionof{figure}{Front refrence view of gimabal.}
+  \label{fig:Complete_Front}
+\end{minipage}%
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/Complete_Isometric.png}
+  \captionof{figure}{Isometric reference view of gimabal.}
+  \label{fig:Complete_Isometric}
+\end{minipage}
+\end{figure}
+
+
+The physical design of the 3-axis gimbal is a critical aspecct for the overall system performance. Mechanical balance and structural integrity are required to ensure stable and responsive operation. Figure \ref{fig:Complete_Front} and \ref{fig:Complete_Isometric} shows the CAD design of the complete gimbal. If the gimbal’s center of gravity is not aligned with the rotational axes, or if the design is mechanically unbalanced, it results in an increased moment of inertia around the affected axes. A higher moment of inertia requires greater torque from the motors to achieve the same angular acceleration, causing higher power consumption and slower response. This also makes the control system more likely to oscillate when exposed to disturbances, as the motors must continuously compensate for the imbalance.
+
+To achieve optimal performance, the design prioritizes mass distribution and rigidity. Components such as the camera mount, motor housings, and supporting frame were arranged to keep the center of gravity as close as possible to the intersection of the gimbal axes. Lightweight materials were selected to reduce total system mass without compromising structural stiffness, thereby minimizing flex and vibration transmission.
+
+Furthermore, reducing the overall weight directly enhances the control system’s ability to respond rapidly to external disturbances. Excess mass introduces mechanical lag and increases the energy required for stabilization, effectively damping the response of the control loops. By maintaining a low-inertia design, the system achieves faster actuation, improved tracking accuracy.
+
+Most of the electronics, including the battery, are stored in the handle this is to ensure the complete gimbal assembly is not top-heavy. This design choice helps reduce strain when carrying the gimbal.
+ 
+
+
+
+
+
+    
+
+    
+    \subsection{Inner-Loop Controller - Disturbance Rejection}
+    
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width = 1.1\textwidth]{Figures/Detailed_Control (2).pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{Complete control diargam for gimbal stabilization and tracking. The dashed lines indicate how the gimbal dynamics indirectly feedback to how an object appears in the camera frame. This figure was expanded from \cite{none}}
+        \label{fig: HOG_Flow} 
+    \end{figure}
+
+
+    
+
+\subsubsection{Inner-Loop Control Design and Implementation}
+
+The inner-loop controller was implemented on an STM32G4 microcontroller using the HAL framework. Its main objective is to stabilize the gimbal by rejecting high-frequency disturbances measured by the  MPU6050 IMU attached to the end-effector. The control loop executes at \SI{1}{kHz} and operates independently on each of the three gimbal axes.
+
+The IMU provides angular rate measurements $\omega_p$, $\omega_q$, and $\omega_r$, which are filtered using a first-order low-pass exponential filter with a cutoff frequency of \SI{5}{Hz}. Gyro biases are estimated and removed during system initialization using a calibration procedure. After filtering, small angular rate values below a defined deadband are set to zero to suppress sensor noise.
+
+Each axis is controlled using a PI rate controller that generates a velocity command for the corresponding motor. The general control law implemented as:
+\begin{equation}
+u(t) = K_p e(t) + K_i \int e(t) \, dt 
+\end{equation}
+where $e(t) = \omega_{\text{ref}} - \omega_{\text{meas}}$ represents the difference between the desired and measured angular rates. An anti-windup mechanism limits the integral term when the output saturates to prevent accumulation during large errors.
+
+The controllers are implemented as:
+\begin{align}
+\omega_p,_{\text{ref}} &= K_{p_x}(u_{\text{ref}} - \omega_p) + K_{i_x}\int (u_{\text{ref}} - \omega_p) \, dt  \\
+\omega_q,_{\text{ref}} &= K_{p_y}(v_{\text{ref}} - \omega_q) + K_{i_y}\int (v_{\text{ref}} - \omega_q) \, dt \\
+\omega_r,_{\text{ref}} &= K_{p_z}(0 - \omega_r) + K_{i_z}\int (0 - \omega_r) \, dt
+\end{align}
+
+These torque commands are subsequently converted to velocity references that are sent to the individual motor drivers via UART in a compact $7$-byte data frame format:
+\[
+[\text{Header (0xAA)} \;|\; \text{Cmd Type} \;|\; \text{4-byte float data} \;|\; \text{Checksum}]
+\]
+This frame format is also used by the motor controllers to reply with the motor position measurements necessary for the Inverse Kinematics mapping.
+
+\subsubsection{Controller Tuning}
+To obtain the controller gains for the above mentioned controllers a heuristic approach was taken. The complex dynamics of the gimbal system meant that methods like transient analysis would be unable to provide good performing gain values \cite{none}. 
+
+Each axis of the gimbal was tuned independently as they are treated as three independent SISO systems. The proportional gain was firstly incrementally adjusted until a response to disturbances were observed. The Integral gain was then tuned to eliminate any remaining steady state error. These values were further adjusted during testing of the combined system.
+
+
+\subsubsection{Inverse Kinematics Derivation}
+
+The inverse kinematics of the gimbal describes how angular velocities in the body (inertial) frame map to motor angular rates in the gimbal’s base frame.  
+In the implemented system, the chosen rotation order is yaw-roll–pitch, corresponding to the $Z$–$X$–$Y$ convention.  
+The total rotation matrix is defined as:
+\begin{equation}
+R = R_z(\psi) R_x(\phi) R_y(\theta)
+\end{equation}
+where:
+\begin{align}
+R_z(\psi) &= 
+\begin{bmatrix}
+\cos\psi & -\sin\psi & 0 \\
+\sin\psi &  \cos\psi & 0 \\
+0        &  0        & 1
+\end{bmatrix}, \quad
+R_x(\phi) =
+\begin{bmatrix}
+1 & 0 & 0 \\
+0 & \cos\phi & -\sin\phi \\
+0 & \sin\phi & \cos\phi
+\end{bmatrix}, \\
+R_y(\theta) &=
+\begin{bmatrix}
+\cos\theta & 0 & \sin\theta \\
+0 & 1 & 0 \\
+-\sin\theta & 0 & \cos\theta
+\end{bmatrix}.
+\end{align}
+
+The time derivative of the overall orientation can be expressed as:
+\begin{equation}
+\dot{R} = \frac{d}{dt}(R_z R_x R_y)
+\end{equation}
+
+The angular velocity in the body frame, $\boldsymbol{\omega}_b = [p, q, r]^T$, is related to the derivative of the rotation matrix through:
+\begin{equation}
+\dot{R} = R \, [\boldsymbol{\omega}_b]_\times
+\end{equation}
+where $[\boldsymbol{\omega}_b]_\times$ is the skew-symmetric matrix of $\boldsymbol{\omega}_b$:
+\[
+[\boldsymbol{\omega}_b]_\times =
+\begin{bmatrix}
+0 & -r & q \\
+r & 0 & -p \\
+-q & p & 0
+\end{bmatrix}
+\]
+
+To obtain the relationship between body angular rates $(p, q, r)$ and Euler angle rates $(\dot{\psi}, \dot{\phi}, \dot{\theta})$, we expand $\dot{R}$ using the chain rule:
+\[
+\dot{R} = 
+\frac{\partial R}{\partial \psi} \dot{\psi} +
+\frac{\partial R}{\partial \phi} \dot{\phi} +
+\frac{\partial R}{\partial \theta} \dot{\theta}
+\]
+and then project the resulting $\dot{R}$ into the body frame to express $\boldsymbol{\omega}_b$ as a linear combination of the Euler angle derivatives.
+
+After simplifying (see intermediate derivation below), the relationship can be written compactly as:
+\begin{equation}
+\begin{bmatrix}
+p \\ q \\ r
+\end{bmatrix}
+=
+J(\psi, \phi, \theta)
+\begin{bmatrix}
+\dot{\psi} \\ \dot{\phi} \\ \dot{\theta}
+\end{bmatrix}
+\end{equation}
+
+\subsubsection{Jacobian Derivation}
+
+Performing the symbolic differentiation of $R = R_z R_x R_y$ and matching angular velocity components yields the following expressions:
+\begin{align}
+p &= \cos\theta \cos\psi \, \dot{\psi} + \sin\psi \, \dot{\phi} \\
+q &= -\cos\theta \sin\psi \, \dot{\psi} + \cos\psi \, \dot{\phi} \\
+r &= \sin\theta \, \dot{\psi} + \dot{\theta}
+\end{align}
+
+From these, we identify the Jacobian matrix:
+\begin{equation}
+J(\psi, \phi, \theta) =
+\begin{bmatrix}
+\cos\theta\cos\psi & \sin\psi & 0 \\
+-\cos\theta\sin\psi & \cos\psi & 0 \\
+\sin\theta & 0 & 1
+\end{bmatrix}
+\end{equation}
+
+Thus, the compact form becomes:
+\[
+\boldsymbol{\omega}_b = J(\psi, \phi, \theta) \, \dot{\boldsymbol{q}}
+\]
+where $\dot{\boldsymbol{q}} = [\dot{\psi}, \dot{\phi}, \dot{\theta}]^T$.
+
+\subsubsection{Inverse Mapping}
+
+To obtain the Euler rate vector from the body rates, the Jacobian is inverted:
+\begin{equation}
+\dot{\boldsymbol{q}} = J^{-1}(\psi, \phi, \theta) \, \boldsymbol{\omega}_b
+\end{equation}
+
+However, the Jacobian becomes singular when $\theta = \pm 90^{\circ}$ (gimbal lock).  
+To avoid numerical instability near these configurations, a \textbf{damped least-squares inverse} is implemented, equivalent to adding a small regularization term $\lambda I$:
+\begin{equation}
+\dot{\boldsymbol{q}} = (J^T J + \lambda I)^{-1} J^T \boldsymbol{\omega}_b
+\end{equation}
+where $\lambda$ is a small positive damping coefficient (in the firmware, $\lambda = 10^{-4}$).
+
+
+
+
+
+The point-and-track control strategy is a vision-based control approach that aligns the camera's optical axis with the line-of-sight (LOS) direction to a visually tracked object. 
+This method generates angular-rate commands that drive the gimbal such that the target remains centered in the image frame, effectively achieving smooth and continuous visual tracking.
+
+\subsubsection{Conceptual Overview}
+
+Let the camera coordinate frame be defined such that the $z_c$-axis represents the optical axis, and the $x_c$ and $y_c$ axes lie in the image plane.
+If a target is observed at pixel coordinates $(u, v)$, its position relative to the image center $(u_0, v_0)$ can be expressed as
+\begin{equation}
+    x = u - u_0, \qquad y = v - v_0.
+\end{equation}
+Assuming a pinhole camera model, the normalized direction vector $\mathbf{u}_c$ from the camera center to the target is given by
+\begin{equation}
+    \mathbf{u}_c = 
+    \frac{1}{\sqrt{x^2 + y^2 + f^2}}
+    \begin{bmatrix}
+        x \\ y \\ f
+    \end{bmatrix},
+\end{equation}
+where $f$ is the camera focal length in pixel units. 
+The optical axis of the camera is represented by $\mathbf{z}_c = [0 \; 0 \; 1]^T$.
+
+\subsubsection{Control Law Derivation}
+
+The control objective is to minimize the angular misalignment between $\mathbf{z}_c$ and $\mathbf{u}_c$. 
+The axis of rotation required to align these two vectors can be obtained from their cross product:
+\begin{equation}
+    \boldsymbol{\omega}_r = \mathbf{z}_c \times \mathbf{u}_c
+    = 
+    \begin{bmatrix}
+        -u_y \\ u_x \\ 0
+    \end{bmatrix}.
+\end{equation}
+This vector $\boldsymbol{\omega}_r$ defines the instantaneous rotation axis required to bring the optical axis toward the target direction.
+The commanded angular rate is then defined as a proportional control law:
+\begin{equation}
+    \boldsymbol{\omega}_{cmd} = -k_p \, \boldsymbol{\omega}_r,
+\end{equation}
+where $k_p$ is a proportional gain that determines the convergence rate of the tracking response.
+
+Substituting the normalized image coordinates yields:
+\begin{equation}
+    \boldsymbol{\omega}_{cmd} =
+    -k_p
+    \begin{bmatrix}
+        -\dfrac{y}{\sqrt{x^2 + y^2 + f^2}} \\
+        \dfrac{x}{\sqrt{x^2 + y^2 + f^2}} \\
+        0
+    \end{bmatrix}.
+\end{equation}
+
+The first two components $\omega_x$ and $\omega_y$ correspond to yaw and pitch angular rate commands, respectively. 
+The third component $\omega_z$ (roll) is zero since the cross product with $\mathbf{z}_c$ does not produce rotation about the optical axis. 
+Roll stabilization is instead handled by the inner inertial control loop of the gimbal.
+
+\subsubsection{Integration with the Gimbal Controller}
+
+The angular rate command $\boldsymbol{\omega}_{cmd}$ is transmitted via UART to the gimbal's embedded controller. 
+The STM32-based inner loop, which runs at a high frequency, interprets these as angular-rate setpoints for the rate controllers of each gimbal axis. 
+This cascaded control structure enables the outer vision-based loop to provide slow visual feedback, while the inner inertial loop ensures fast and stable disturbance rejection.
+
+
+
+
+
+
+        
+
+\subsection{Software Design and Implementation}
+
+
+\subsubsection{FOC software implementation}
+
+The implementation of the FOC required mkaing use of multiple ISR's to enable fast control loops and controls communication to limit control loop jitter. Alogrithm \ref{alg:ISR} shows how these ISR were implemented. The ISR's were mainly used to trigger flags that are used to control execution in the main loop. Timer 3 and 4 ISR provides ways to ensure that the main loop and communication runs at the specified 5 kHz and 500 Hz rate. The remain ISR's are used for communication handling and ADC sampling.
+
+
+    \begin{algorithm}[H]
 \caption{Interrupt Service Routine (ISR) Overview}
+\label{alg:ISR}
 \begin{algorithmic}
 \Procedure{TIM3\_IRQHandler}{}
   \If{TIM3 update flag set}    \State Clear update flag
@@ -300,9 +702,12 @@ Additionally, incorporating acceleration as a third state would increase the com
 \end{algorithmic}
 \end{algorithm}
 
+The PWM generation function which implementaion is showed in figure \ref{alg:Inverse Park} shows how the inverse Park transform is done ass well as calculating the PWM register values. The PWM output of the system is limited to prevent the system from trying to draw more than 12 V from the system as that is the supply.
+
 
 \begin{algorithm}[H]
 \caption{Inverse Park Transform and PWM Generation}
+\label{alg:Inverse Park}
 \begin{algorithmic}
 \Function{PWM Generation}{V\_d, V\_q, $\theta$}
   \State Compute inverse Park transform:
@@ -328,9 +733,12 @@ Additionally, incorporating acceleration as a third state would increase the com
 \end{algorithmic}
 \end{algorithm}
 
+Algorithm \ref{alg:FOC} shows the feed forward part of the implemented FOC control which includes the Park and Clarke transform. The algorithm also shows how the PI control for the FOC is implemented.
+
 
 \begin{algorithm}[H]
 \caption{Torque Controller (FOC)}
+\label{alg:FOC}
 \begin{algorithmic}
 \Procedure{TorqueController}{I\_a, I\_b, $\theta$, I\_d\_ref, I\_q\_ref}
   \State Clarke Transform:
@@ -346,30 +754,33 @@ Additionally, incorporating acceleration as a third state would increase the com
   \Statex \hspace{1em} $V_d = K_{pd} e_d + K_{id} \int e_d$
   \Statex \hspace{1em} $V_q = K_{pq} e_q + K_{iq} \int e_q$
   \State Limit $V_d$, $V_q$ to $V_{max}$
-  \State Call \texttt{VoltageController($V_d$, $V_q$, $\theta$)}
+  \State Call \texttt{PWMGeneration($V_d$, $V_q$, $\theta$)}
 \EndProcedure
 \end{algorithmic}
 \end{algorithm}
 
+The velocity controller was implemented in series with the Field-Oriented Control (FOC) algorithm, enabling accurate and responsive velocity regulation. The controller utilizes the Kalman filter estimate of the motor velocity to improve measurement reliability and reduce noise. The velocity setpoint is received via UART communication from the central controller.
 
+To compute the integral term, the trapezoidal rule is employed, which helps to smooth the accumulation of error and prevents sudden jumps or irregularities in the control output. Anti-windup is also applied to ensure that the integral term does not cause the controller output to exceed safe limits. Finally, the current command generated by the controller is constrained to prevent the motors from drawing more than their rated current of 2 A, protecting the motors from overheating. Algorithm \ref{alg:Velovity_Control} shows the pseudo code implementation of the velocity controller. 
 \begin{algorithm}[H]
 \caption{Velocity Control Loop (Outer FOC Loop)}
+\label{alg:Velovity_Control}
 \begin{algorithmic}
 \Procedure{VelocityController}{}
   \State Measure estimated velocity: $\omega_{est} = kf.x[1]$
   \State Compute control period: $\Delta t = dt$
   \State Get velocity command: $\omega_{ref} = velocity\_setpoint$
 
-  \If{limit\_flag = 1}
-     \State $\omega_{ref} \gets 0$ \Comment{Stop motion at mechanical limit}
-  \EndIf
+  % \If{limit\_flag = 1}
+  %    \State $\omega_{ref} \gets 0$ \Comment{Stop motion at mechanical limit}
+  % \EndIf
 
-  \State Apply ramp limit to prevent step jumps:
-  \Statex \hspace{1em} $\Delta_{max} = 10 \cdot \Delta t$
-  \Statex \hspace{1em} $\delta = \omega_{ref} - \omega_{ref\_limited}$
-  \If{$\delta > \Delta_{max}$} $\delta \gets \Delta_{max}$ \EndIf
-  \If{$\delta < -\Delta_{max}$} $\delta \gets -\Delta_{max}$ \EndIf
-  \State $\omega_{ref\_limited} \gets \omega_{ref\_limited} + \delta$
+  % \State Apply ramp limit to prevent step jumps:
+  % \Statex \hspace{1em} $\Delta_{max} = 10 \cdot \Delta t$
+  % \Statex \hspace{1em} $\delta = \omega_{ref} - \omega_{ref\_limited}$
+  % \If{$\delta > \Delta_{max}$} $\delta \gets \Delta_{max}$ \EndIf
+  % \If{$\delta < -\Delta_{max}$} $\delta \gets -\Delta_{max}$ \EndIf
+  % \State $\omega_{ref\_limited} \gets \omega_{ref\_limited} + \delta$
 
   \State Compute velocity error:
   \Statex \hspace{1em} $e_\omega = \omega_{ref\_limited} - \omega_{est}$
@@ -400,37 +811,260 @@ Additionally, incorporating acceleration as a third state would increase the com
 \end{algorithmic}
 \end{algorithm}
 
+\subsubsection{Inner-Loop Control Software Implementation}
+
+\begin{figure}[H]
+        \centering
+        \includegraphics[width = 1.1\textwidth]{Figures/Inner_loop_flow (1).pdf} % Change relative page width size next to width
+        \captionsetup{singlelinecheck = false, justification=justified}
+        \caption{Flow Diagram of the software for the inner-loop controller.}
+        \label{fig: Inner_loop_flow} 
+    \end{figure}
+
+The flow diagram in figure \ref{fig: Inner_loop_flow} shows an abstracted flow diagram of the software implemented for the inner-loop controller. The peripherals were also set up with DMA functionality; these include 12C and UART. Additionally main timing loop is also implemented in a similar manner as was done for the FOC controller, which allows precise control of the frequency of the control loop. Algorithm \ref{alg:InnerLoop_Controller} shows how the control loop was implemented.
+
+
+ The inner-loop controller receives reference targets for the body yaw and pitch rate from the outer loop controller. The body roll reference is set to zero indefinitely because the frame should always be aligned to the horizon.
+
+ The actual axis of the IMU does not directly translate into code, as the IMU is oriented where its Y-axis is normal to the base of the gimbal instead of the Z-axis. This is also why the controller outputs for the X and Z axes are multiplied by minus one. The function that calculates the inverse kinematics is explained in algorithm \ref{alg:Compute_qdot_from_omega_damped}. This algorithm, which is called in the inner-loop controller, gives feedback from the calculation 
+\begin{algorithm}[H]
+\caption{Inner-Loop Rate Controller}
+\label{alg:InnerLoop_Controller}
+\begin{algorithmic}
+\Procedure{InnerLoopController}{}
+  \State Retrieve setpoints from outer loop:
+  \Statex \hspace{1em} $setpoint_x = -outer\_cmd[0]$
+  \Statex \hspace{1em} $setpoint_y =  outer\_cmd[0]$
+  \Statex \hspace{1em} $setpoint_z =  outer\_cmd[2]$
+
+
+  \State Initialize arrays:
+  \Statex \hspace{1em} $motor\_targets = [0, 0, 0]$
+  \Statex \hspace{1em} $base\_angular\_rates = [0, 0, 0]$
+
+  \Statex
+  \State \Comment{X-axis stabilization}
+  \State $setpoint_x = 0$
+  \State $e_x = setpoint_x - gyro_{filt,x}$
+  \State $motor\_targets[0] = -PI\_Update(gyro\_x\_controller, e_x, \Delta t)$
+
+  \Statex
+  \State \Comment{Z-axis stabilization}
+  \State $setpoint_z = 0$
+  \State $e_z = setpoint_z - gyro_{filt,z}$
+  \State $motor\_targets[1] = -PI\_Update(gyro\_z\_controller, e_z, \Delta t)$
+
+  \Statex
+  \State \Comment{Y-axis stabilization}
+  \State $setpoint_y = 0$
+  \State $e_y = setpoint_y - gyro_{filt,y}$
+  \State $motor\_targets[2] =  PI\_Update(gyro\_y\_controller, e_y, \Delta t)$
+
+  \Statex
+  \State Compute base angular rates using damped inverse kinematics:
+  \Statex \hspace{1em} $success = compute\_qdot\_from\_omega\_damped(motor\_feedback[2],$
+  \Statex \hspace{2.8em} $motor\_feedback[1],$
+  \Statex \hspace{2.8em} $motor\_feedback[0],$
+  \Statex \hspace{2.8em} $motor\_targets,$
+  \Statex \hspace{2.8em} $\Lambda,$
+  \Statex \hspace{2.8em} $base\_angular\_rates)$
+
+  \Statex
+  \If{$Gimabal Lock = \text{FALSE}$}
+    \State Send motor commands:
+    \Statex \hspace{1em} $send\_motor\_command(base\_angular\_rates[0], 0x30)$
+    \Statex \hspace{1em} $send\_motor\_command(base\_angular\_rates[1], 0x30)$
+    \Statex \hspace{1em} $send\_motor\_command(base\_angular\_rates[2], 0x30)$
+  \Else
+    \State Send motor commands:
+    \Statex \hspace{1em} $send\_motor\_command(0.0, 0x30)$
+    \Statex \hspace{1em} $send\_motor\_command(0.0, 0x30)$
+    \Statex \hspace{1em} $send\_motor\_command(0.0, 0x30)$
+  \EndIf
+
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+
+The inner-loop executes continuously within a \SI{1}{kHz} timer interrupt callback. At each cycle:
+\begin{enumerate}
+    \item IMU angular rates are read using DMA over the I2C interface.
+    \item The data is filtered and corrected for bias.
+    \item The PI controllers compute the torque (velocity) commands for each axis.
+    \item The inverse kinematic solver maps these commands to the motor frame.
+    \item Commands are transmitted via UART DMA to each motor driver.
+\end{enumerate}
+
+The STM32 also receives high-level target commands from the outer-loop controller (running on an external system) through UART3. These commands, packaged as a 13-byte frame, specify the desired angular velocity references $(\omega_{x,\text{ref}}, \omega_{y,\text{ref}}, \omega_{z,\text{ref}})$, which are distributed to the respective inner-loop controllers.
+
+\begin{algorithm}[H]
+\caption{Computation of Euler Angle Rates from Body Angular Velocity}
+\label{alg:Compute_qdot_from_omega_damped}
+\begin{algorithmic}
+\Procedure{ComputeQdotFromOmegaDamped}{$\psi, \phi, \theta, \boldsymbol{\omega}, \lambda$}
+  \State Compute trigonometric terms:
+  \Statex \hspace{1em} $c_\phi = \cos(\phi), \quad s_\phi = \sin(\phi)$
+  \Statex \hspace{1em} $c_\theta = \cos(\theta), \quad s_\theta = \sin(\theta)$
+  \Statex \hspace{1em} $c_\psi = \cos(\psi), \quad s_\psi = \sin(\psi)$
+
+  \State Construct Jacobian for Z--X--Y (yaw--roll--pitch) rotation:
+  \Statex \hspace{1em}
+  $
+  J =
+  \begin{bmatrix}
+  c_\theta c_\psi & s_\psi & 0 \\
+  -c_\theta s_\psi & c_\psi & 0 \\
+  s_\theta & 0 & 1
+  \end{bmatrix}
+  $
+
+  \State Compute determinant of $J$:
+  \Statex \hspace{1em} $\det(J) = J_{00}(J_{11}J_{22} - J_{12}J_{21})
+                              - J_{01}(J_{10}J_{22} - J_{12}J_{20})
+                              + J_{02}(J_{10}J_{21} - J_{11}J_{20})$
+
+  \If{$|\det(J)| < 10^{-6}$}
+    \State \Return \textbf{false} \Comment{Near singularity (gimbal lock)}
+  \EndIf
+
+  \State Compute inverse of $J$:
+  \Statex \hspace{1em} $J^{-1} = \dfrac{1}{\det(J)} \cdot \text{adj}(J)$
+
+  \State Compute Euler angle rates:
+  \Statex \hspace{1em} $\dot{\mathbf{q}} = J^{-1} \boldsymbol{\omega}$
+
+  \State Store results:
+  \Statex \hspace{1em} $qdot\_out[i] = \sum_{j=0}^{2} J^{-1}_{ij} \, \omega_j$
+
+  \State \Return \textbf{true}
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+% \begin{algorithm}[H]
+% \caption{Motor Feedback Frame Parser}
+% \label{alg:Parse_Motor_Feedback}
+% \begin{algorithmic}
+% \Procedure{ParseMotorFeedback}{$motor\_index$}
+%   \State Initialize variables:
+%   \Statex \hspace{1em} $partialFramelen \gets 0$
+%   \Statex \hspace{1em} $offset \gets 0$
+%   \Statex \hspace{1em} $\text{data}[7]$
+%   \Statex \hspace{1em} $\text{buf} \gets rx\_buf[motor\_index]$
+
+%   \Statex
+%   \If{$buf[0] \neq 0xAA$} \Comment{Frame misaligned}
+%     \For{$i = 0$ to $FRAME\_SIZE - 1$}
+%       \If{$buf[i] = 0xAA$}
+%         \State $offset \gets i$
+%         \State $partialFramelen \gets FRAME\_SIZE - offset$
+%       \EndIf
+%     \EndFor
+
+%     \State Reconstruct frame:
+%     \Statex \hspace{1em} \textbf{for} $i = 0$ to $partialFramelen - 1$: $data[i] \gets buf[offset + i]$
+%     \Statex \hspace{1em} \textbf{for} $i = 0$ to $offset - 1$: $data[partialFramelen + i] \gets buf[i]$
+%   \Else
+%     \For{$i = 0$ to $FRAME\_SIZE - 1$}
+%       \State $data[i] \gets buf[i]$
+%     \EndFor
+%   \EndIf
+
+%   \Statex
+%   \State Verify frame integrity:
+%   \Statex \hspace{1em} $err \gets 0$
+%   \If{$data[0] \neq 0xAA$} $err \gets 1$ \EndIf
+%   \State Compute checksum:
+%   \Statex \hspace{1em} $chk \gets 0$
+%   \Statex \hspace{1em} \textbf{for} $i = 0$ to $FRAME\_SIZE - 2$: $chk \gets chk \oplus data[i]$
+%   \If{$chk \neq data[6]$} $err \gets 1$ \EndIf
+
+%   \Statex
+%   \If{$err = 0$}
+%     \State Decode packet type:
+%     \Switch{$data[1]$}
+%       \Case{$0x10$} \Comment{Angle feedback}
+%         \State Convert bytes to float: $fb \gets \text{bytes}[data[2..5]]$
+%         \State $motor\_feedback[motor\_index] \gets fb$
+%       \EndCase
+
+%       \Case{$0x20$} \Comment{Motor initialized}
+%         \State $motor\_init[motor\_index] \gets 1$
+%       \EndCase
+
+%       \Case{$0x30$} \Comment{Position feedback}
+%         \State Convert bytes to float: $fb \gets \text{bytes}[data[2..5]]$
+%         \If{$motor\_pos\_init[motor\_index] = 0$}
+%           \State $motor\_pos\_init[motor\_index] \gets 1$
+%           \State $init\_motor\_pos[motor\_index] \gets fb$
+%           \State $motor\_feedback[motor\_index] \gets fb - init\_motor\_pos[motor\_index]$
+%         \Else
+%           \State $motor\_feedback[motor\_index] \gets fb - init\_motor\_pos[motor\_index]$
+%         \EndIf
+%       \EndCase
+
+%       \Case{$0x40$} \Comment{Optional position data (not parsed)}
+%         \State \textbf{continue}
+%       \EndCase
+
+%       \Default
+%         \State \textbf{continue} \Comment{Unknown but valid packet type}
+%       \EndDefault
+%     \EndSwitch
+%   \Else
+%     \State Print debug frame:
+%     \Statex \hspace{1em} \texttt{``PARSE ERR m\%d''}, $motor\_index$
+%     \Statex \hspace{1em} Print raw data bytes for inspection
+%   \EndIf
+% \EndProcedure
+% \end{algorithmic}
+% \end{algorithm}
+
+\subsubsection{Outer-Loop Software Implementation}
+
+\begin{algorithm}[H]
+\caption{Compute Angular Rate from Image Coordinates}
+\label{alg:computeAngularRate}
+\begin{algorithmic}[1]
+\Require $x, y, f, k_p$
+\Ensure $\boldsymbol{\omega} = [\omega_x, \omega_y, \omega_z]$
+\State $norm \gets \sqrt{x^2 + y^2 + f^2}$
+\If{$norm < 1 \times 10^{-6}$}
+    \State $norm \gets 1 \times 10^{-6}$
+\EndIf
+\State $u_x \gets x / norm$
+\State $u_y \gets y / norm$
+\State $u_z \gets f / norm$
+
+\Statex
+\Comment{Compute cross product between optical axis $z_c = [0, 0, 1]^T$ and direction vector $u_c$}
+\State $c_x \gets -u_y$
+\State $c_y \gets  u_x$
+\State $c_z \gets  0$
+
+\Statex
+\Comment{Compute proportional angular velocity command}
+\State $\omega_x \gets -k_p \cdot c_x$
+\State $\omega_y \gets -k_p \cdot c_y$
+\State $\omega_z \gets -k_p \cdot c_z$
+
+\State \Return $[\omega_x, \omega_y, \omega_z]$
+\end{algorithmic}
+\end{algorithm}
 
 
 
 
 
-    
 
 
 
- 
-
- 
-
+\subsubsection{KCF Theorectial Background}
 
 
 
 
-
-
-
-
-
-
-
-
-
-
- 
-    
-
-\subsection{Visual Object Tracking}
 
 \begin{figure}[htb]
         \centering
@@ -549,7 +1183,7 @@ A Gaussian-shaped desired response is then generated to represent the ideal filt
 
 \begin{figure}[H]
         \centering
-        \includegraphics[width = \textwidth]{Figures/KCF_Init.pdf} % Change relative page width size next to width
+        \includegraphics[width = \textwidth]{Figures/KCF_Init.drawio.pdf} % Change relative page width size next to width
         \captionsetup{singlelinecheck = false, justification=justified}
         \caption{Higly abstracted block diagram taken from \textcolor{red}{ref}}
         \label{fig: KCF_Init} 
@@ -592,13 +1226,13 @@ Algorith \ref{alg:createGaussianResponse} shows the pseudo code for creating the
 \centering
 \begin{minipage}{.5\textwidth}
   \centering
-  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
+  \includegraphics[width=.9\linewidth]{Figures/Gaus_2.png}
   \captionof{figure}{Spacial view of Gasuian response after roll.}
   \label{fig:Spacial_Gau}
 \end{minipage}%
 \begin{minipage}{.5\textwidth}
   \centering
-  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
+  \includegraphics[width=.9\linewidth]{Figures/Gaus_1.png}
   \captionof{figure}{Frequency view of Gausian response after DFT.}
   \label{fig:FFT_Gau}
 \end{minipage}
@@ -715,17 +1349,19 @@ Finally, the inverse discrete Fourier transform (IDFT) of the accumulated respon
 \centering
 \begin{minipage}{.5\textwidth}
   \centering
-  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
-  \captionof{figure}{Spacial view of Gasuian response after roll.}
-  \label{fig:Spacial_Gau}
+  \includegraphics[width=.9\linewidth]{Figures/KCF_response_1.png}
+  \captionof{figure}{First Frame response of KCF algorithm overlaid on original frame with HOG feature in green.}
+  \label{fig:KCF_response_1}
 \end{minipage}%
 \begin{minipage}{.5\textwidth}
   \centering
-  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
-  \captionof{figure}{Frequency view of Gausian response after DFT.}
-  \label{fig:FFT_Gau}
+  \includegraphics[width=.9\linewidth]{Figures/KCF_response_2.png}
+  \captionof{figure}{The same visualization of KCF, but a few frames later, where the tracked object has moved.}
+  \label{fig:KCF_response_2}
 \end{minipage}
 \end{figure}
+
+Figure \ref{fig:KCF_response_1} and \ref{fig:KCF_response_2} shows the region of interest that is extracted by the implemented KCF algorithm. It is clear how the algorithm makes use of negative samples to improve its tracking performance. The heat map that is overlaid shows how the Gausian response focuses the response around the target object.
 
 
 \subsubsection{HOG Implementation}
@@ -794,6 +1430,22 @@ The image is divided into small, non-overlapping cells of size $N \times N$, and
 \end{algorithm}
 
 
+\begin{figure}[H]
+\centering
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/Grad_x.png}
+  \captionof{figure}{First Frame response of KCF algorithm overlaid on original frame with HOG feature in green.}
+  \label{fig:KCF_response_1}
+\end{minipage}%
+\begin{minipage}{.5\textwidth}
+  \centering
+  \includegraphics[width=.9\linewidth]{Figures/Grad_y.png}
+  \captionof{figure}{The same visualization of KCF, but a few frames later, where the tracked object has moved.}
+  \label{fig:KCF_response_2}
+\end{minipage}
+\end{figure}
+
 
 
 
@@ -838,65 +1490,14 @@ The resulting feature map has one HOG descriptor vector per cell, and it is stor
 \EndFor
 \end{algorithmic}
 \end{algorithm}
-\begin{figure}[H]
-\centering
-\begin{minipage}{.5\textwidth}
-  \centering
-  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
-  \captionof{figure}{Spacial view of Gasuian response after roll.}
-  \label{fig:Spacial_Gau}
-\end{minipage}%
-\begin{minipage}{.5\textwidth}
-  \centering
-  \includegraphics[width=.9\linewidth]{Figures/none.pdf}
-  \captionof{figure}{Frequency view of Gausian response after DFT.}
-  \label{fig:FFT_Gau}
-\end{minipage}
-\end{figure}
 
 
 
 
-
-
-
-\subsection{Gimbal Design and Implementation}
-
- 
-
-\begin{figure}[htb]
-\centering
-\begin{minipage}{.5\textwidth}
-  \centering
-  \includegraphics[width=.9\linewidth]{Figures/Complete_Front.png}
-  \captionof{figure}{Front refrence view of gimabal.}
-  \label{fig:Complete_Front}
-\end{minipage}%
-\begin{minipage}{.5\textwidth}
-  \centering
-  \includegraphics[width=.9\linewidth]{Figures/Complete_Isometric.png}
-  \captionof{figure}{Isometric reference view of gimabal.}
-  \label{fig:Complete_Isometric}
-\end{minipage}
-\end{figure}
-
-\begin{figure}[htb]
-        \centering
-        \includegraphics[width = 1.1\textwidth]{Figures/Detailed_Control (1).pdf} % Change relative page width size next to width
-        \captionsetup{singlelinecheck = false, justification=justified}
-        \caption{Higly abstracted block diagram taken from \textcolor{red}{ref}}
-        \label{fig: HOG_Flow} 
-    \end{figure}
-
-
-    
-
-    
-    \subsubsection{Student subheading}
 
 
         
-    \subsubsection{Student subheading}
+  
 
 
     

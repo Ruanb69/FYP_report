@@ -45,6 +45,4 @@ The design of a 3-axis gimbal and smart camera system requires an understanding 
 
    The proposed system aims to implement a tracking-by-detection approach using the Kernelized Correlation Filter (KCF) algorithm as the foundation for visual tracking. As demonstrated in \cite{liu_real-time_2020}, KCF provides a strong balance between accuracy and computational efficiency, making it well-suited for real-time operation on an edge device. Its relatively high inference speed enables responsive target tracking without the need for high-end hardware. By combining this visual tracking method with a PID-based stabilization controller, the system can effectively follow a selected person or object while maintaining stable camera orientation. Furthermore, full absolute orientation estimation of the gimbal is not strictly necessary for this application. Instead, angular disturbance detection derived from gyroscope measurements is sufficient for stabilization, reducing computational complexity while maintaining precise and responsive control performance.
 
-   \subsection{Motor Control}
-
-   Complete>
+ 
